@@ -110,9 +110,9 @@ import sys
 from pathlib import Path
 
 binary = Path(sys.argv[1]).read_bytes()
-message = '正在续期登录…'
+message = 'ui.refreshing.login'
 if not any(message.encode(encoding) in binary for encoding in ('utf-8', 'utf-16-le')):
-    raise SystemExit('missing account renewal status message in executable')
+    raise SystemExit('missing account renewal status key in executable')
 PY_AUTH_STRING
 grep -Fxq 'NCLRResourceDownloadConcurrency' "$UPLOAD/strings.txt"
 grep -Fxq 'NCLRResourceUseBMCLAPI' "$UPLOAD/strings.txt"
