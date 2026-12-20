@@ -1,4 +1,5 @@
 #import "NCLRAuthSession.h"
+#import "NCLRLocalization.h"
 
 NSString *const NCLRAuthSessionErrorDomain = @"NCLRAuthSessionErrorDomain";
 
@@ -64,26 +65,26 @@ static NSString *NCLRAuthForm(NSDictionary *values) {
 
 - (NSError *)authorizationError:(NSString *)message {
     return [self errorWithCode:NCLRAuthSessionErrorAuthorizationRequired
-        message:message ?: @"Microsoft 授权已失效，请重新登录。"];
+        message:message ?: NCLRT(@"ui.microsoft.authorization.has.expired.please")];
 }
 
 - (NSError *)exchangeRejectedError:(NSString *)message {
     return [self errorWithCode:NCLRAuthSessionErrorExchangeRejected
-        message:message ?: @"账号授权无法完成，请重新登录。"];
+        message:message ?: NCLRT(@"ui.account.authorization.cannot.be.completed")];
 }
 
 - (NSError *)serverError:(NSString *)message {
     return [self errorWithCode:NCLRAuthSessionErrorServerOrNetwork
-        message:message ?: @"认证服务暂时无法连接，请检查网络后重试。"];
+        message:message ?: NCLRT(@"ui.the.authentication.service.is.temporarily")];
 }
 
 - (NSError *)invalidResponse {
     return [self errorWithCode:NCLRAuthSessionErrorInvalidResponse
-        message:@"认证服务返回了不完整的响应，请稍后重试。"];
+        message:NCLRT(@"ui.the.authentication.service.returned.an")];
 }
 
 - (NSError *)invalidResponse:(NSDictionary *)json {
-    NSString *message = [self providerMessage:json fallback:@"认证服务返回了不完整的响应，请稍后重试。"];
+    NSString *message = [self providerMessage:json fallback:NCLRT(@"ui.the.authentication.service.returned.an")];
     return [self errorWithCode:NCLRAuthSessionErrorInvalidResponse message:message];
 }
 
@@ -107,7 +108,7 @@ static NSString *NCLRAuthForm(NSDictionary *values) {
         if (![json isKindOfClass:NSDictionary.class]) {
             if (status < 200 || status >= 300) {
                 completion(nil, [self serverError:
-                    [NSString stringWithFormat:@"认证服务返回 HTTP %ld，请稍后重试。", (long)status]]);
+                    [NSString stringWithFormat:NCLRT(@"ui.the.authentication.service.returned.http"), (long)status]]);
             } else {
                 completion(nil, [self invalidResponse]);
             }
@@ -137,7 +138,7 @@ static NSString *NCLRAuthForm(NSDictionary *values) {
         if (![json isKindOfClass:NSDictionary.class]) {
             completion(nil, status, status >= 200 && status < 300
                 ? [self invalidResponse]
-                : [self serverError:[NSString stringWithFormat:@"认证服务返回 HTTP %ld，请稍后重试。", (long)status]]);
+                : [self serverError:[NSString stringWithFormat:NCLRT(@"ui.the.authentication.service.returned.http"), (long)status]]);
             return;
         }
         completion(json, status, nil);
@@ -167,7 +168,7 @@ static NSString *NCLRAuthForm(NSDictionary *values) {
         if (xblError) { completion(nil, xblError); return; }
         if (xblStatus == 401) {
             completion(nil, [self exchangeRejectedError:[self providerMessage:xbl
-                fallback:@"Microsoft 授权已失效，请重新登录。"]]);
+                fallback:NCLRT(@"ui.microsoft.authorization.has.expired.please")]]);
             return;
         }
         NSString *xblToken = [xbl[@"Token"] isKindOfClass:NSString.class] ? xbl[@"Token"] : nil;
@@ -190,7 +191,7 @@ static NSString *NCLRAuthForm(NSDictionary *values) {
             if (xstsError) { completion(nil, xstsError); return; }
             if (xstsStatus == 401) {
                 completion(nil, [self exchangeRejectedError:[self providerMessage:xsts fallback:
-                    @"Xbox Live 授权已失效，请重新登录。"]]);
+                    NCLRT(@"ui.your.xbox.live.authorization.has")]]);
                 return;
             }
             NSString *xstsToken = [xsts[@"Token"] isKindOfClass:NSString.class] ? xsts[@"Token"] : nil;
@@ -206,7 +207,7 @@ static NSString *NCLRAuthForm(NSDictionary *values) {
                 if (mcError) { completion(nil, mcError); return; }
                 if (mcStatus == 401) {
                     completion(nil, [self exchangeRejectedError:[self providerMessage:mc fallback:
-                        @"Minecraft 授权已失效，请重新登录。"]]);
+                        NCLRT(@"ui.minecraft.license.has.expired.please")]]);
                     return;
                 }
                 NSString *mcToken = [mc[@"access_token"] isKindOfClass:NSString.class]
@@ -230,7 +231,7 @@ static NSString *NCLRAuthForm(NSDictionary *values) {
                     NSInteger profileStatus = [(NSHTTPURLResponse *)response statusCode];
                     id profile = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
                     if (profileStatus == 401) {
-                        completion(nil, [self exchangeRejectedError:@"Minecraft 登录已失效，请重新登录。"]);
+                        completion(nil, [self exchangeRejectedError:NCLRT(@"ui.minecraft.login.has.expired.please")]);
                         return;
                     }
                     NSString *name = [profile isKindOfClass:NSDictionary.class] &&
@@ -258,7 +259,7 @@ static NSString *NCLRAuthForm(NSDictionary *values) {
                preserveTokens:(BOOL)preserveTokens
                    completion:(void (^)(NCLRAuthSessionResult *, NSError *))completion {
     if (refreshToken.length == 0 || clientId.length == 0) {
-        completion(nil, [self authorizationError:@"保存的 Microsoft 续期凭据不完整，请重新登录。"]);
+        completion(nil, [self authorizationError:NCLRT(@"ui.the.saved.microsoft.renewal.credentials")]);
         return;
     }
     NSString *body = NCLRAuthForm(@{
@@ -279,12 +280,12 @@ static NSString *NCLRAuthForm(NSDictionary *values) {
             NSError *error;
             if (rejected) {
                 error = [self authorizationError:[self providerMessage:json fallback:
-                    @"Microsoft 授权已失效，请重新登录。"]];
+                    NCLRT(@"ui.microsoft.authorization.has.expired.please")]];
             } else if ([code isEqualToString:@"invalid_request"]) {
                 error = [self invalidResponse];
             } else if (code.length) {
                 error = [self serverError:[self providerMessage:json fallback:
-                    @"Microsoft 续期失败，请检查网络后重试。"]];
+                    NCLRT(@"ui.microsoft.renewal.failed.please.check")]];
             } else {
                 error = [self invalidResponse];
             }

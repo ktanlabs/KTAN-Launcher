@@ -56,7 +56,7 @@ nclr_compile_ios_sources() {
 
     if nclr_uses_swift_sidebar "$source"; then
         # Library compilation supplies @objc symbols alongside Objective-C main.
-        local swift_sources=("$ROOT/ios/NCLRSidebar.swift")
+        local swift_sources=("$ROOT/ios/NCLRSidebar.swift" "$ROOT/ios/NCLRLanguage.swift")
         if nclr_uses_swift_page_content "$source"; then
             swift_sources+=("$ROOT/ios/NCLRLauncherPageContent.swift" "$ROOT/ios/NCLRHomeAppearance.swift")
         fi
@@ -119,6 +119,12 @@ nclr_compile_ios_sources() {
     xcrun --sdk "$SDK_NAME" clang \
         -target "$IOS_TARGET" -isysroot "$SDK" \
         -fobjc-arc -O2 -I "$ROOT/ios" \
+        -c "$ROOT/ios/NCLRLocalization.m" -o "$objects/NCLRLocalization.o"
+    IOS_OBJECTS+=("$objects/NCLRLocalization.o")
+
+    xcrun --sdk "$SDK_NAME" clang \
+        -target "$IOS_TARGET" -isysroot "$SDK" \
+        -fobjc-arc -O2 -I "$ROOT/ios" \
         -c "$source" -o "$objects/main.o"
 }
 
@@ -129,6 +135,9 @@ nclr_stage_touchpad_resources() {
         # Finder metadata on imported artwork cannot be signed in an iOS bundle.
         cp -RX "$ROOT/assets/bedrock-touch" "$app/touchpad-assets"
     fi
+    # Turkish and English translation tables, read by NCLRLocalization at runtime.
+    rm -rf "$app/Localization"
+    cp -R "$ROOT/ios/Localization" "$app/Localization"
 }
 
 nclr_embed_swift_runtime() {

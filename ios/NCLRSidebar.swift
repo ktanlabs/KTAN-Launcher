@@ -75,8 +75,8 @@ private struct NCLRSidebarPalette {
 }
 
 private struct NCLRSidebarAccount: Equatable {
-    var name = "未登录"
-    var detail = "Microsoft 账号"
+    var name = NCLRT("ui.not.signed.in")
+    var detail = NCLRT("ui.microsoft.account")
     var avatarImage: UIImage?
 }
 
@@ -96,20 +96,21 @@ private struct NCLRSidebarRowBounds: PreferenceKey {
 }
 
 private struct NCLRSidebarView: View {
+    @ObservedObject private var language = NCLRLanguageModel.shared
     @ObservedObject var state: NCLRSidebarState
     let palette: NCLRSidebarPalette
     let selectionHandler: (Int) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let items = [
-        (title: "游戏", symbol: "cube.fill"),
-        (title: "版本", symbol: "square.stack.3d.up.fill"),
-        (title: "模组", symbol: "shippingbox.fill"),
-        (title: "光影", symbol: "sun.max.fill"),
-        (title: "资源包", symbol: "square.grid.2x2.fill"),
-        (title: "下载", symbol: "arrow.down.circle.fill"),
-        (title: "触控", symbol: "pointer.arrow.ipad"),
-        (title: "设置", symbol: "gearshape.fill")
+        (title: NCLRT("ui.game"), symbol: "cube.fill"),
+        (title: NCLRT("ui.versions"), symbol: "square.stack.3d.up.fill"),
+        (title: NCLRT("ui.mods"), symbol: "shippingbox.fill"),
+        (title: NCLRT("ui.shaders"), symbol: "sun.max.fill"),
+        (title: NCLRT("ui.resource.packs"), symbol: "square.grid.2x2.fill"),
+        (title: NCLRT("ui.download"), symbol: "arrow.down.circle.fill"),
+        (title: NCLRT("ui.touch"), symbol: "pointer.arrow.ipad"),
+        (title: NCLRT("ui.settings"), symbol: "gearshape.fill")
     ]
     private var accountPage: Int { items.count }
     private var floating: Bool { state.selectedPage == 0 }
@@ -215,7 +216,7 @@ private struct NCLRSidebarView: View {
                         .resizable()
                         .scaledToFit()
                 } else {
-                    Text("N")
+                    Text("K")
                         .font(.title2.bold())
                         .foregroundStyle(palette.accent)
                 }
@@ -224,7 +225,7 @@ private struct NCLRSidebarView: View {
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("NCLR")
+                Text("KTAN")
                     .font(.system(size: 22, weight: .bold))
                     .foregroundStyle(palette.selectedForeground)
                 Text("LAUNCHER")
@@ -235,7 +236,7 @@ private struct NCLRSidebarView: View {
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("NCLR Launcher")
+        .accessibilityLabel("KTAN Launcher")
     }
 
     private func navigationButton(for page: Int) -> some View {
@@ -275,7 +276,7 @@ private struct NCLRSidebarView: View {
                     if let image = state.account.avatarImage {
                         Image(uiImage: image).resizable().interpolation(.none).scaledToFit()
                     } else {
-                        Text(state.account.name == "未登录" ? "N" : String(state.account.name.prefix(1)))
+                        Text(state.account.name == NCLRT("ui.not.signed.in") ? "N" : String(state.account.name.prefix(1)))
                             .font(.system(size: 15, weight: .bold))
                             .foregroundStyle(palette.accent)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -309,7 +310,7 @@ private struct NCLRSidebarView: View {
             .contentShape(Rectangle())
         }
         .accessibilityLabel("\(state.account.name)，\(state.account.detail)")
-        .accessibilityHint("管理账号")
+        .accessibilityHint(NCLRT("ui.managed.account"))
         .accessibilityAddTraits(state.selectedPage == accountPage ? .isSelected : [])
         .accessibilityIdentifier("nclr.sidebar.account")
     }

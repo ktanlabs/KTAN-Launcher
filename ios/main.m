@@ -1,4 +1,5 @@
 #import <UIKit/UIKit.h>
+#import "NCLRLocalization.h"
 #import <Security/Security.h>
 #import <math.h>
 #import <stdlib.h>
@@ -253,7 +254,7 @@ static UIColor *NCLRColor(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
     }];
     [header addSubview:title];
     [header addSubview:subtitle];
-    UIButton *settings = [self button:@"设置" action:@selector(settingsTapped) primary:NO];
+    UIButton *settings = [self button:NCLRT(@"ui.settings") action:@selector(settingsTapped) primary:NO];
     [header addSubview:settings];
     [NSLayoutConstraint activateConstraints:@[
         [mark.leadingAnchor constraintEqualToAnchor:header.leadingAnchor],
@@ -287,13 +288,13 @@ static UIColor *NCLRColor(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
         [accountStack.topAnchor constraintEqualToAnchor:account.topAnchor constant:14.0],
         [accountStack.bottomAnchor constraintEqualToAnchor:account.bottomAnchor constant:-14.0],
     ]];
-    UILabel *accountEyebrow = [self label:@"MICROSOFT 正版" size:9.0 weight:UIFontWeightBold color:NCLRColor(0.48, 0.58, 0.68, 1.0)];
+    UILabel *accountEyebrow = [self label:NCLRT(@"ui.genuine.microsoft") size:9.0 weight:UIFontWeightBold color:NCLRColor(0.48, 0.58, 0.68, 1.0)];
     accountEyebrow.attributedText = [[NSAttributedString alloc] initWithString:accountEyebrow.text attributes:@{
         NSKernAttributeName : @1.6
     }];
-    self.accountStatus = [self label:@"未登录" size:19.0 weight:UIFontWeightSemibold color:NCLRColor(0.92, 0.96, 1.0, 1.0)];
+    self.accountStatus = [self label:NCLRT(@"ui.not.signed.in") size:19.0 weight:UIFontWeightSemibold color:NCLRColor(0.92, 0.96, 1.0, 1.0)];
     self.accountDetail = [self label:@"" size:11.0 weight:UIFontWeightRegular color:NCLRColor(0.55, 0.64, 0.73, 1.0)];
-    self.loginButton = [self button:@"使用 Microsoft 登录" action:@selector(loginTapped) primary:YES];
+    self.loginButton = [self button:NCLRT(@"ui.sign.in.with.microsoft") action:@selector(loginTapped) primary:YES];
     [accountStack addArrangedSubview:accountEyebrow];
     [accountStack addArrangedSubview:self.accountStatus];
     [accountStack addArrangedSubview:self.accountDetail];
@@ -317,14 +318,14 @@ static UIColor *NCLRColor(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
     resourceEyebrow.attributedText = [[NSAttributedString alloc] initWithString:resourceEyebrow.text attributes:@{
         NSKernAttributeName : @1.6
     }];
-    self.resourceStatus = [self label:@"正在检查 26.3…" size:19.0 weight:UIFontWeightSemibold color:NCLRColor(0.92, 0.96, 1.0, 1.0)];
-    UILabel *resourceDetail = [self label:@"下载只走 Mojang 官方端点；装配在设备上完成，不把原始 jar/assets 打进 IPA。" size:11.0 weight:UIFontWeightRegular color:NCLRColor(0.55, 0.64, 0.73, 1.0)];
+    self.resourceStatus = [self label:NCLRT(@"ui.checking.26.3") size:19.0 weight:UIFontWeightSemibold color:NCLRColor(0.92, 0.96, 1.0, 1.0)];
+    UILabel *resourceDetail = [self label:NCLRT(@"ui.downloads.are.only.made.through") size:11.0 weight:UIFontWeightRegular color:NCLRColor(0.55, 0.64, 0.73, 1.0)];
     self.progress = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
     self.progress.translatesAutoresizingMaskIntoConstraints = NO;
     self.progress.progressTintColor = NCLRColor(0.55, 1.0, 0.78, 1.0);
     self.progress.trackTintColor = [UIColor colorWithWhite:1.0 alpha:0.10];
     self.progress.progress = 0.0;
-    self.prepareButton = [self button:@"下载并准备 26.3" action:@selector(prepareTapped) primary:NO];
+    self.prepareButton = [self button:NCLRT(@"ui.download.and.prepare.26.3") action:@selector(prepareTapped) primary:NO];
     [resourceStack addArrangedSubview:resourceEyebrow];
     [resourceStack addArrangedSubview:self.resourceStatus];
     [resourceStack addArrangedSubview:resourceDetail];
@@ -345,10 +346,10 @@ static UIColor *NCLRColor(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
         [playStack.topAnchor constraintEqualToAnchor:playCard.topAnchor constant:14.0],
         [playStack.bottomAnchor constraintEqualToAnchor:playCard.bottomAnchor constant:-14.0],
     ]];
-    self.playButton = [self button:@"开始游戏" action:@selector(playTapped) primary:YES];
+    self.playButton = [self button:NCLRT(@"ui.start.game.2") action:@selector(playTapped) primary:YES];
     self.playButton.titleLabel.font = [UIFont systemFontOfSize:18.0 weight:UIFontWeightBold];
     [self.playButton.heightAnchor constraintEqualToConstant:54.0].active = YES;
-    UILabel *playHint = [self label:@"资源准备完成后，NCLR 会退出一次；从主屏幕重新打开即可进入游戏。这是 iOS 单进程生命周期限制，不是崩溃。" size:10.0 weight:UIFontWeightRegular color:NCLRColor(0.48, 0.57, 0.66, 1.0)];
+    UILabel *playHint = [self label:NCLRT(@"ui.once.the.resources.are.ready") size:10.0 weight:UIFontWeightRegular color:NCLRColor(0.48, 0.57, 0.66, 1.0)];
     [playStack addArrangedSubview:self.playButton];
     [playStack addArrangedSubview:playHint];
     [stack addArrangedSubview:playCard];
@@ -363,22 +364,22 @@ static UIColor *NCLRColor(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
     self.logLabel.font = [UIFont monospacedSystemFontOfSize:10.0 weight:UIFontWeightRegular];
     [stack addArrangedSubview:self.logLabel];
 
-    UILabel *footer = [self label:@"作者 ZRXMAXLNX 与 可心 · NCLR 0.1.0\n不含 Mojang 原始文件 · 需要正版账号 · 非官方产品" size:9.0 weight:UIFontWeightRegular color:NCLRColor(0.33, 0.40, 0.48, 1.0)];
+    UILabel *footer = [self label:NCLRT(@"ui.by.zrxmaxlnx.and.kexin.ktan") size:9.0 weight:UIFontWeightRegular color:NCLRColor(0.33, 0.40, 0.48, 1.0)];
     footer.textAlignment = NSTextAlignmentCenter;
     [stack addArrangedSubview:footer];
 }
 
 - (void)refreshInterface {
     BOOL loggedIn = self.mcToken.length > 0;
-    self.accountStatus.text = loggedIn ? @"已登录 Microsoft" : @"未登录";
+    self.accountStatus.text = loggedIn ? NCLRT(@"ui.signed.in.to.microsoft") : NCLRT(@"ui.not.signed.in");
     self.accountDetail.text = self.clientId.length > 0
-        ? [NSString stringWithFormat:@"Azure Client ID 已配置 · %@", [self.clientId substringToIndex:MIN((NSUInteger)8, self.clientId.length)]]
-        : @"需要配置自己的 Azure Client ID 才能登录";
-    [self.loginButton setTitle:(loggedIn ? @"切换 / 重新登录" : @"使用 Microsoft 登录") forState:UIControlStateNormal];
+        ? [NSString stringWithFormat:NCLRT(@"ui.azure.client.id.configured"), [self.clientId substringToIndex:MIN((NSUInteger)8, self.clientId.length)]]
+        : NCLRT(@"ui.you.need.to.configure.your");
+    [self.loginButton setTitle:(loggedIn ? NCLRT(@"ui.switch.log.in.again") : NCLRT(@"ui.sign.in.with.microsoft")) forState:UIControlStateNormal];
     self.loginButton.enabled = !self.busy;
 
-    self.resourceStatus.text = self.resourcesReady ? @"26.3 已准备" : @"26.3 未准备";
-    [self.prepareButton setTitle:(self.resourcesReady ? @"重新检查 / 重新准备" : @"下载并准备 26.3") forState:UIControlStateNormal];
+    self.resourceStatus.text = self.resourcesReady ? NCLRT(@"ui.26.3.ready") : NCLRT(@"ui.26.3.not.ready");
+    [self.prepareButton setTitle:(self.resourcesReady ? NCLRT(@"ui.re.inspection.re.preparation") : NCLRT(@"ui.download.and.prepare.26.3")) forState:UIControlStateNormal];
     self.prepareButton.enabled = !self.busy && loggedIn;
     self.playButton.enabled = self.resourcesReady && !self.busy;
     self.playButton.alpha = self.playButton.enabled ? 1.0 : 0.45;
@@ -403,7 +404,7 @@ static UIColor *NCLRColor(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:title
                                                                    message:message
                                                             preferredStyle:UIAlertControllerStyleAlert];
-    [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.ok") style:UIAlertActionStyleDefault handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];
 }
 
@@ -414,8 +415,8 @@ static UIColor *NCLRColor(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
         NSString *message = NCLRStringConsume(failure);
         dispatch_async(dispatch_get_main_queue(), ^{
             self.resourcesReady = (message == nil);
-            self.resourceStatus.text = self.resourcesReady ? @"26.3 已准备" : @"26.3 未准备";
-            self.logLabel.text = self.resourcesReady ? @"资源检查通过。" : (message ?: @"资源未准备。");
+            self.resourceStatus.text = self.resourcesReady ? NCLRT(@"ui.26.3.ready") : NCLRT(@"ui.26.3.not.ready");
+            self.logLabel.text = self.resourcesReady ? NCLRT(@"ui.resource.check.passed") : (message ?: NCLRT(@"ui.resources.are.not.ready"));
             [self refreshInterface];
         });
     });
@@ -423,7 +424,7 @@ static UIColor *NCLRColor(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
 
 - (void)promptForClientID {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Microsoft Client ID"
-                                                                   message:@"填入你自己的 Azure Application (client) ID。不要复用其他启动器的 ID。"
+                                                                   message:NCLRT(@"ui.enter.your.own.azure.application")
                                                             preferredStyle:UIAlertControllerStyleAlert];
     [alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
         textField.placeholder = @"00000000-0000-0000-0000-000000000000";
@@ -431,8 +432,8 @@ static UIColor *NCLRColor(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
         textField.autocapitalizationType = UITextAutocapitalizationTypeNone;
         textField.autocorrectionType = UITextAutocorrectionTypeNo;
     }];
-    [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"保存" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.save") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         NSString *value = [alert.textFields.firstObject.text stringByTrimmingCharactersInSet:
                            [NSCharacterSet whitespaceAndNewlineCharacterSet]];
         self.clientId = value ?: @"";
@@ -460,19 +461,19 @@ static UIColor *NCLRColor(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
         [stack.bottomAnchor constraintEqualToAnchor:panel.view.safeAreaLayoutGuide.bottomAnchor constant:-22.0],
     ]];
 
-    UILabel *title = [self label:@"NCLR 设置" size:25.0 weight:UIFontWeightBold color:NCLRColor(0.93, 0.96, 1.0, 1.0)];
-    UILabel *subtitle = [self label:@"登录应用 ID 只保存在本机。" size:12.0 weight:UIFontWeightRegular color:NCLRColor(0.55, 0.64, 0.73, 1.0)];
+    UILabel *title = [self label:NCLRT(@"ui.ktan.launcher.settings") size:25.0 weight:UIFontWeightBold color:NCLRColor(0.93, 0.96, 1.0, 1.0)];
+    UILabel *subtitle = [self label:NCLRT(@"ui.the.login.app.id.is") size:12.0 weight:UIFontWeightRegular color:NCLRColor(0.55, 0.64, 0.73, 1.0)];
     [stack addArrangedSubview:title];
     [stack addArrangedSubview:subtitle];
 
-    UILabel *concurrencyTitle = [self label:@"资源下载并发限制" size:16.0 weight:UIFontWeightSemibold color:NCLRColor(0.92, 0.96, 1.0, 1.0)];
+    UILabel *concurrencyTitle = [self label:NCLRT(@"ui.concurrent.resource.download.limit") size:16.0 weight:UIFontWeightSemibold color:NCLRColor(0.92, 0.96, 1.0, 1.0)];
     NSInteger savedConcurrency = NCLRResourceDownloadConcurrency();
     UILabel *concurrencyValue = [self label:[NSString stringWithFormat:@"%ld", (long)savedConcurrency]
                                        size:18.0
                                      weight:UIFontWeightBold
                                       color:NCLRColor(0.55, 1.0, 0.78, 1.0)];
     concurrencyValue.textAlignment = NSTextAlignmentRight;
-    concurrencyValue.accessibilityLabel = @"当前资源下载并发数";
+    concurrencyValue.accessibilityLabel = NCLRT(@"ui.number.of.concurrent.downloads.of");
     UIStackView *concurrencyHeader = [[UIStackView alloc] init];
     concurrencyHeader.axis = UILayoutConstraintAxisHorizontal;
     concurrencyHeader.alignment = UIStackViewAlignmentCenter;
@@ -491,7 +492,7 @@ static UIColor *NCLRColor(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
     slider.continuous = YES;
     slider.translatesAutoresizingMaskIntoConstraints = NO;
     [slider.heightAnchor constraintGreaterThanOrEqualToConstant:44.0].active = YES;
-    slider.accessibilityLabel = @"资源下载并发限制";
+    slider.accessibilityLabel = NCLRT(@"ui.concurrent.resource.download.limit");
     slider.accessibilityValue = [NSString stringWithFormat:@"%ld", (long)savedConcurrency];
     __weak UISlider *weakSlider = slider;
     __weak UILabel *weakConcurrencyValue = concurrencyValue;
@@ -504,16 +505,16 @@ static UIColor *NCLRColor(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
         activeSlider.accessibilityValue = [NSString stringWithFormat:@"%ld", (long)value];
     }] forControlEvents:UIControlEventValueChanged];
 
-    UILabel *rangeHint = [self label:@"1–64 个下载任务，默认 4。数值越高越容易占满带宽。" size:11.0 weight:UIFontWeightRegular color:NCLRColor(0.48, 0.57, 0.66, 1.0)];
+    UILabel *rangeHint = [self label:NCLRT(@"ui.1.64.download.tasks.default") size:11.0 weight:UIFontWeightRegular color:NCLRColor(0.48, 0.57, 0.66, 1.0)];
     rangeHint.numberOfLines = 0;
     [stack addArrangedSubview:concurrencyHeader];
     [stack addArrangedSubview:slider];
     [stack addArrangedSubview:rangeHint];
 
-    UIButton *configureButton = [self button:@"配置 Client ID" action:@selector(promptForClientID) primary:NO];
-    UIButton *saveButton = [self button:@"保存并发设置" action:@selector(settingsTapped) primary:YES];
-    UIButton *logoutButton = [self button:@"退出登录" action:@selector(settingsTapped) primary:NO];
-    UIButton *cancelButton = [self button:@"取消" action:@selector(settingsTapped) primary:NO];
+    UIButton *configureButton = [self button:NCLRT(@"ui.configure.client.id") action:@selector(promptForClientID) primary:NO];
+    UIButton *saveButton = [self button:NCLRT(@"ui.save.concurrency.settings") action:@selector(settingsTapped) primary:YES];
+    UIButton *logoutButton = [self button:NCLRT(@"ui.log.out") action:@selector(settingsTapped) primary:NO];
+    UIButton *cancelButton = [self button:NCLRT(@"ui.cancel") action:@selector(settingsTapped) primary:NO];
     __weak UIViewController *weakPanel = panel;
     [configureButton removeTarget:self action:@selector(promptForClientID) forControlEvents:UIControlEventTouchUpInside];
     [configureButton addAction:[UIAction actionWithHandler:^(UIAction *action) {
@@ -555,7 +556,7 @@ static UIColor *NCLRColor(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
         [self promptForClientID];
         return;
     }
-    [self setBusy:YES log:@"正在向 Microsoft 申请设备码…"];
+    [self setBusy:YES log:NCLRT(@"ui.requesting.a.device.code.from")];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         const char *answer = horizon_ios_auth_start(self.clientId.UTF8String);
         NSString *text = NCLRStringConsume(answer);
@@ -569,28 +570,28 @@ static UIColor *NCLRColor(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
     NSArray<NSString *> *lines = [text componentsSeparatedByString:@"\n"];
     if (lines.count < 5 || ![lines[0] isEqualToString:@"ok"]) {
         [self setBusy:NO log:nil];
-        [self showAlert:@"登录失败" message:(lines.count > 1 ? lines[1] : @"无法开始 Microsoft 登录")];
+        [self showAlert:NCLRT(@"ui.sign.in.failed") message:(lines.count > 1 ? lines[1] : NCLRT(@"ui.unable.to.start.microsoft.login"))];
         return;
     }
     self.deviceCode = lines[1];
     self.userCode = lines[2];
     NSString *uri = lines[3];
     self.pollInterval = MAX(3, lines[4].integerValue);
-    [self setBusy:NO log:[NSString stringWithFormat:@"在浏览器输入代码 %@", self.userCode]];
+    [self setBusy:NO log:[NSString stringWithFormat:NCLRT(@"ui.enter.the.code.in.the"), self.userCode]];
 
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"在浏览器完成登录"
-                                                                   message:[NSString stringWithFormat:@"打开 Microsoft 登录页，输入代码：\n\n%@\n\n登录完成后回到 NCLR。", self.userCode]
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.log.in.via.browser")
+                                                                   message:[NSString stringWithFormat:NCLRT(@"ui.open.the.microsoft.login.page"), self.userCode]
                                                             preferredStyle:UIAlertControllerStyleAlert];
-    [alert addAction:[UIAlertAction actionWithTitle:@"复制代码" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.copy.code") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         [UIPasteboard generalPasteboard].string = self.userCode;
     }]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"打开浏览器" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.open.browser") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         NSURL *url = [NSURL URLWithString:uri];
         if (url != nil) {
             [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
         }
     }]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"开始等待" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.start.waiting") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         [self startPolling];
     }]];
     [self presentViewController:alert animated:YES completion:nil];
@@ -621,7 +622,7 @@ static UIColor *NCLRColor(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
     NSArray<NSString *> *lines = [text componentsSeparatedByString:@"\n"];
     NSString *status = lines.firstObject ?: @"error";
     if ([status isEqualToString:@"pending"]) {
-        self.logLabel.text = @"等待 Microsoft 确认…";
+        self.logLabel.text = NCLRT(@"ui.waiting.for.confirmation.from.microsoft");
         return;
     }
     if ([status isEqualToString:@"slow_down"]) {
@@ -632,7 +633,7 @@ static UIColor *NCLRColor(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
     }
     if ([status isEqualToString:@"token"] && lines.count > 1) {
         [self.pollTimer invalidate];
-        self.logLabel.text = @"Microsoft token 已收到，正在换取 Minecraft token…";
+        self.logLabel.text = NCLRT(@"ui.microsoft.token.received.exchanging.for");
         NSString *microsoftToken = lines[1];
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
             const char *minecraft = horizon_ios_auth_minecraft(microsoftToken.UTF8String);
@@ -645,8 +646,8 @@ static UIColor *NCLRColor(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
     }
     [self.pollTimer invalidate];
     self.deviceCode = nil;
-    self.logLabel.text = @"登录没有完成。";
-    [self showAlert:@"登录失败" message:(lines.count > 1 ? lines[1] : status)];
+    self.logLabel.text = NCLRT(@"ui.login.not.completed");
+    [self showAlert:NCLRT(@"ui.sign.in.failed") message:(lines.count > 1 ? lines[1] : status)];
 }
 
 - (void)handleMinecraftAuth:(NSString *)text {
@@ -654,12 +655,12 @@ static UIColor *NCLRColor(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
     if (lines.count > 1 && [lines[0] isEqualToString:@"token"]) {
         self.mcToken = lines[1];
         NCLRKeychainWrite(self.mcToken);
-        self.logLabel.text = @"已登录。接下来可以下载并准备 26.3。";
+        self.logLabel.text = NCLRT(@"ui.already.logged.in.next.you");
         [self refreshInterface];
         return;
     }
-    self.logLabel.text = @"Minecraft 登录失败。";
-    [self showAlert:@"登录失败" message:(lines.count > 1 ? lines[1] : @"无法换取 Minecraft token")];
+    self.logLabel.text = NCLRT(@"ui.minecraft.login.failed");
+    [self showAlert:NCLRT(@"ui.sign.in.failed") message:(lines.count > 1 ? lines[1] : NCLRT(@"ui.unable.to.exchange.for.minecraft"))];
 }
 
 - (void)prepareTapped {
@@ -667,15 +668,15 @@ static UIColor *NCLRColor(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
         return;
     }
     if (self.mcToken.length == 0) {
-        [self showAlert:@"需要正版账号" message:@"下载前先用拥有 Minecraft: Java Edition 的 Microsoft 账号登录。"];
+        [self showAlert:NCLRT(@"ui.genuine.account.required") message:NCLRT(@"ui.before.downloading.log.in.with")];
         return;
     }
     NSString *ship = [[NSBundle mainBundle] pathForResource:@"ship" ofType:@"hzr3"];
     if (ship.length == 0) {
-        [self showAlert:@"缺少首跑包" message:@"这个 IPA 没有 ship.hzr3，无法在设备上装配资源。"];
+        [self showAlert:NCLRT(@"ui.missing.first.run.package") message:NCLRT(@"ui.this.ipa.does.not.have")];
         return;
     }
-    [self setBusy:YES log:@"正在从 Mojang 官方端点下载 26.3…"];
+    [self setBusy:YES log:NCLRT(@"ui.downloading.26.3.from.mojang")];
     self.progress.progress = 0.05;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         setenv("HORIZON_ACCESS_TOKEN", self.mcToken.UTF8String, 1);
@@ -693,13 +694,13 @@ static UIColor *NCLRColor(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
         NSString *fetchMessage = NCLRStringConsume(fetchFailure);
         if (fetchMessage != nil) {
             dispatch_async(dispatch_get_main_queue(), ^{
-                [self finishPrepareWithError:[NSString stringWithFormat:@"下载失败：%@", fetchMessage]];
+                [self finishPrepareWithError:[NSString stringWithFormat:NCLRT(@"ui.download.failed"), fetchMessage]];
             });
             return;
         }
         dispatch_async(dispatch_get_main_queue(), ^{
             self.progress.progress = 0.55;
-            self.logLabel.text = @"下载完成，正在设备上装配资源（约 250 MB）…";
+            self.logLabel.text = NCLRT(@"ui.download.complete.assembling.resources.on");
         });
 
         const char *assembleFailure = horizon_ios_assemble(ship.UTF8String, jar.UTF8String,
@@ -714,13 +715,13 @@ static UIColor *NCLRColor(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
         NSString *checkMessage = NCLRStringConsume(checkFailure);
         dispatch_async(dispatch_get_main_queue(), ^{
             if (assembleMessage != nil) {
-                [self finishPrepareWithError:[NSString stringWithFormat:@"装配失败：%@", assembleMessage]];
+                [self finishPrepareWithError:[NSString stringWithFormat:NCLRT(@"ui.assembly.failed"), assembleMessage]];
             } else if (checkMessage != nil) {
-                [self finishPrepareWithError:[NSString stringWithFormat:@"检查失败：%@", checkMessage]];
+                [self finishPrepareWithError:[NSString stringWithFormat:NCLRT(@"ui.check.failed"), checkMessage]];
             } else {
                 self.progress.progress = 1.0;
                 self.resourcesReady = YES;
-                [self setBusy:NO log:@"26.3 已准备。点击「开始游戏」。"];
+                [self setBusy:NO log:NCLRT(@"ui.26.3.prepared.click.start")];
             }
         });
     });
@@ -729,27 +730,27 @@ static UIColor *NCLRColor(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
 - (void)finishPrepareWithError:(NSString *)message {
     self.progress.progress = 0.0;
     [self setBusy:NO log:message];
-    [self showAlert:@"资源准备失败" message:message];
+    [self showAlert:NCLRT(@"ui.resource.preparation.failed") message:message];
 }
 
 - (void)playTapped {
     if (!self.resourcesReady) {
-        [self showAlert:@"还没有准备资源" message:@"先下载并准备 26.3。"];
+        [self showAlert:NCLRT(@"ui.no.resources.prepared.yet") message:NCLRT(@"ui.download.and.prepare.26.3.2")];
         return;
     }
     if (self.mcToken.length == 0) {
-        [self showAlert:@"需要正版账号" message:@"先登录 Microsoft 账号。"];
+        [self showAlert:NCLRT(@"ui.genuine.account.required") message:NCLRT(@"ui.log.in.to.your.microsoft")];
         return;
     }
     [[NSUserDefaults standardUserDefaults] setBool:YES forKey:kNCLRLaunchKey];
     [[NSUserDefaults standardUserDefaults] synchronize];
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"资源已就绪"
-                                                                   message:@"iOS 的单进程生命周期要求 NCLR 重启一次才能进入 Rust 引擎。点击「退出 NCLR」，然后从主屏幕重新打开。"
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.resources.are.ready")
+                                                                   message:NCLRT(@"ui.the.single.process.life.cycle")
                                                             preferredStyle:UIAlertControllerStyleAlert];
-    [alert addAction:[UIAlertAction actionWithTitle:@"退出 NCLR" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+    [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.exit.ktan.launcher") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
         exit(0);
     }]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"稍后" style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.later") style:UIAlertActionStyleCancel handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];
 }
 

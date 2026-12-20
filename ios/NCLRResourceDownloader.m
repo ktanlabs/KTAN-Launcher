@@ -1,4 +1,5 @@
 #import "NCLRResourceDownloader.h"
+#import "NCLRLocalization.h"
 #import <CommonCrypto/CommonDigest.h>
 
 static NSString *const NCLRResourceHTTPErrorDomain = @"NCLRResourceHTTP";
@@ -151,7 +152,7 @@ static NSTimeInterval NCLRResourceRetryDelay(NSHTTPURLResponse *response) {
         }
         if (cooldown > 30) {
             problem = NCLRDownloadError(NCLRResourceHTTPErrorDomain, 429,
-                [NSString stringWithFormat:@"服务器要求约 %.0f 秒后重试", ceil(cooldown)]);
+                [NSString stringWithFormat:NCLRT(@"ui.the.server.requests.a.retry"), ceil(cooldown)]);
             break;
         }
         if (self.isCancelled) break;
@@ -191,9 +192,9 @@ static NSTimeInterval NCLRResourceRetryDelay(NSHTTPURLResponse *response) {
             previous = bytes;
             if (progress) progress(MIN(bytes, limit), host);
             if (bytes > limit) {
-                guardError = NCLRDownloadError(NCLRResourceIntegrityErrorDomain, 1, @"响应超出预期文件大小");
+                guardError = NCLRDownloadError(NCLRResourceIntegrityErrorDomain, 1, NCLRT(@"ui.response.exceeds.expected.file.size"));
             } else if (now - lastByteAt >= stallLimit) {
-                guardError = NCLRDownloadError(NSURLErrorDomain, NSURLErrorTimedOut, @"长时间未收到下载数据");
+                guardError = NCLRDownloadError(NSURLErrorDomain, NSURLErrorTimedOut, NCLRT(@"ui.no.download.data.received.for"));
             }
             if (guardError) break;
         }
@@ -218,7 +219,7 @@ static NSTimeInterval NCLRResourceRetryDelay(NSHTTPURLResponse *response) {
                 problem = NCLRDownloadError(NCLRResourceHTTPErrorDomain, status,
                                            [NSString stringWithFormat:@"HTTP %ld", (long)status]);
             } else if (body.length > limit || !NCLRResourceDataMatches(body, sha1, size)) {
-                problem = NCLRDownloadError(NCLRResourceIntegrityErrorDomain, 2, @"文件大小或 SHA-1 校验失败");
+                problem = NCLRDownloadError(NCLRResourceIntegrityErrorDomain, 2, NCLRT(@"ui.file.size.or.sha.1"));
             } else {
                 if (progress) progress(body.length, host);
                 return body;
@@ -229,12 +230,12 @@ static NSTimeInterval NCLRResourceRetryDelay(NSHTTPURLResponse *response) {
     }
 
     if (self.isCancelled) {
-        if (error) *error = NCLRDownloadError(NSURLErrorDomain, NSURLErrorCancelled, @"下载已取消");
+        if (error) *error = NCLRDownloadError(NSURLErrorDomain, NSURLErrorCancelled, NCLRT(@"ui.download.cancelled"));
         return nil;
     }
     if (error) *error = NCLRDownloadError(problem.domain ?: NSURLErrorDomain, problem.code,
         [NSString stringWithFormat:@"%@ · %@（%@）", host, url.lastPathComponent,
-                                   problem.localizedDescription ?: @"无响应"]);
+                                   problem.localizedDescription ?: NCLRT(@"ui.no.response")]);
     return nil;
 }
 
@@ -250,7 +251,7 @@ static NSTimeInterval NCLRResourceRetryDelay(NSHTTPURLResponse *response) {
     if (![officialURL.scheme.lowercaseString isEqualToString:@"https"] ||
         !officialURL.host.length || officialURL.user || officialURL.password ||
         (destination && (!NCLRIsResourceSHA1(sha1) || !size || size.longLongValue < 0))) {
-        if (error) *error = NCLRDownloadError(NSURLErrorDomain, NSURLErrorBadURL, @"下载地址或文件校验信息无效");
+        if (error) *error = NCLRDownloadError(NSURLErrorDomain, NSURLErrorBadURL, NCLRT(@"ui.invalid.download.url.or.file"));
         return nil;
     }
 
@@ -274,8 +275,8 @@ static NSTimeInterval NCLRResourceRetryDelay(NSHTTPURLResponse *response) {
                                     withIntermediateDirectories:YES attributes:nil error:&storageError] ||
         ![data writeToFile:destination options:NSDataWritingAtomic error:&storageError]) {
         if (error) *error = NCLRDownloadError(NCLRResourceStorageErrorDomain, storageError.code,
-            [NSString stringWithFormat:@"无法保存 %@（%@）", destination.lastPathComponent,
-                                       storageError.localizedDescription ?: @"写入失败"]);
+            [NSString stringWithFormat:NCLRT(@"ui.unable.to.save"), destination.lastPathComponent,
+                                       storageError.localizedDescription ?: NCLRT(@"ui.failure.on.writing")]);
         return nil;
     }
     return data;

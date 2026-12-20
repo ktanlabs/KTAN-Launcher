@@ -96,6 +96,7 @@ PROTOCOL_PATCH="$ROOT/patches/java-multiversion.patch"
 LAUNCH_PATCH="$ROOT/patches/nclr-ios-launch-diagnostics.patch"
 NAV_PATCH="$ROOT/patches/nclr-mob-navigation-mode.patch"
 TERRAIN_PATCH="$ROOT/patches/nclr-ios-terrain-memory.patch"
+TAP_PATCH="$ROOT/patches/nclr-tap-and-hold.patch"
 terrain_applied=false
 if [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH"; then
     terrain_applied=true
@@ -127,6 +128,10 @@ fi
 
 if [ "$terrain_applied" = false ]; then
     apply_horizon_patch "$TERRAIN_PATCH"
+fi
+if apply_horizon_patch --check "$TAP_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$TAP_PATCH"
+    echo "NCLR tap-and-hold touch controls patch applied"
 fi
 
 # The two standalone source directories belong to the new protocol layer.

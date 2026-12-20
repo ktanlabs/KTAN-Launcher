@@ -1,4 +1,5 @@
 #import "NCLRModCommunity.h"
+#import "NCLRLocalization.h"
 #include <stdbool.h>
 
 typedef struct NCLRCommunityCore NCLRCommunityCore;
@@ -54,7 +55,7 @@ NSDictionary *NCLRCommunityLink(NSURL *url) {
         into:(NSURL *)file timeout:(NSTimeInterval)timeout completion:(NCLRCommunityTransferResult)completion {
     NSURL *url = [NSURL URLWithString:address ?: @""];
     if (![url.scheme isEqualToString:@"https"] || !url.host.length || !size) {
-        completion(nil, @"下载地址或文件大小无效。");
+        completion(nil, NCLRT(@"ui.the.download.url.or.file"));
         return;
     }
     NCLRCommunityTransfer *transfer = [self new];
@@ -67,7 +68,7 @@ NSDictionary *NCLRCommunityLink(NSURL *url) {
         NSFileManager *files = NSFileManager.defaultManager;
         if (![files createFileAtPath:file.path contents:nil attributes:@{NSFilePosixPermissions: @0600}] ||
             !(transfer.sink = [NSFileHandle fileHandleForWritingToURL:file error:&error])) {
-            completion(nil, error.localizedDescription ?: @"无法建立私有下载文件。");
+            completion(nil, error.localizedDescription ?: NCLRT(@"ui.unable.to.create.private.download"));
             return;
         }
     } else {
@@ -86,7 +87,7 @@ NSDictionary *NCLRCommunityLink(NSURL *url) {
     if (!exact && !file) [request setValue:@"no-cache" forHTTPHeaderField:@"Cache-Control"];
     [request setValue:@"identity" forHTTPHeaderField:@"Accept-Encoding"];
     NSString *version = NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"] ?: @"1.0";
-    [request setValue:[NSString stringWithFormat:@"NCLR/%@ (https://nclauncher.top; iOS native)", version]
+    [request setValue:[NSString stringWithFormat:@"KTAN Launcher/%@ (https://nclauncher.top; iOS native)", version]
        forHTTPHeaderField:@"User-Agent"];
     NSOperationQueue *delegateQueue = [NSOperationQueue new];
     delegateQueue.maxConcurrentOperationCount = 1;
@@ -99,7 +100,7 @@ NSDictionary *NCLRCommunityLink(NSURL *url) {
     completionHandler:(void (^)(NSURLRequest *))completionHandler {
     BOOL allowed = self.sink && ++self.redirects <= 3 &&
         nclr_community_asset_redirect(self.original.UTF8String, request.URL.absoluteString.UTF8String);
-    if (!allowed) self.failure = @"服务器重定向超出了允许的下载范围。";
+    if (!allowed) self.failure = NCLRT(@"ui.the.server.redirect.is.outside");
     completionHandler(allowed ? request : nil);
 }
 
@@ -108,11 +109,11 @@ NSDictionary *NCLRCommunityLink(NSURL *url) {
     completionHandler:(void (^)(NSURLSessionResponseDisposition))completionHandler {
     NSHTTPURLResponse *http = [response isKindOfClass:NSHTTPURLResponse.class] ? (id)response : nil;
     if (http.statusCode != 200) {
-        if (!self.failure) self.failure = [NSString stringWithFormat:@"服务器响应 HTTP %ld。", (long)http.statusCode];
+        if (!self.failure) self.failure = [NSString stringWithFormat:NCLRT(@"ui.server.responded.with.http.ld"), (long)http.statusCode];
     } else if (response.expectedContentLength >= 0 &&
         ((uint64_t)response.expectedContentLength > self.cap ||
          (self.exact && (uint64_t)response.expectedContentLength != self.cap))) {
-        self.failure = @"响应大小与注册中心记录不一致。";
+        self.failure = NCLRT(@"ui.the.response.size.does.not");
     }
     completionHandler(self.failure ? NSURLSessionResponseCancel : NSURLSessionResponseAllow);
 }
@@ -120,12 +121,12 @@ NSDictionary *NCLRCommunityLink(NSURL *url) {
 - (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)task didReceiveData:(NSData *)data {
     if (self.failure) return;
     if (data.length > self.cap - self.count) {
-        self.failure = @"下载内容超过允许的大小。";
+        self.failure = NCLRT(@"ui.the.download.exceeds.the.allowed");
     } else {
         self.count += data.length;
         if (self.sink) {
             NSError *error = nil;
-            if (![self.sink writeData:data error:&error]) self.failure = error.localizedDescription ?: @"无法写入下载文件。";
+            if (![self.sink writeData:data error:&error]) self.failure = error.localizedDescription ?: NCLRT(@"ui.unable.to.write.to.the");
         } else {
             [self.body appendData:data];
         }
@@ -137,7 +138,7 @@ NSDictionary *NCLRCommunityLink(NSURL *url) {
     NSError *closeError = nil;
     [self.sink closeAndReturnError:&closeError];
     NSString *failure = self.failure ?: error.localizedDescription ?: closeError.localizedDescription;
-    if (!failure && self.exact && self.count != self.cap) failure = @"下载未达到记录的文件大小。";
+    if (!failure && self.exact && self.count != self.cap) failure = NCLRT(@"ui.the.download.did.not.reach");
     self.completion(failure ? nil : self.body, failure);
     [session finishTasksAndInvalidate];
 }
@@ -176,10 +177,10 @@ NSDictionary *NCLRCommunityLink(NSURL *url) {
     if (!self.core) {
         NSDictionary *bundle = NSBundle.mainBundle.infoDictionary;
         NSString *key = CommunityString(bundle[@"NCLRCommunityRegistryPublicKey"]);
-        if (!key.length) return @{@"error": @"此构建尚未配置注册中心公钥。"};
+        if (!key.length) return @{@"error": NCLRT(@"ui.the.registry.public.key.has")};
         NSURL *directory = [NSFileManager.defaultManager URLsForDirectory:NSApplicationSupportDirectory
                                                                inDomains:NSUserDomainMask].firstObject;
-        if (!directory) return @{@"error": @"无法访问应用的私有存储。"};
+        if (!directory) return @{@"error": NCLRT(@"ui.unable.to.access.the.app")};
         self.support = [directory URLByAppendingPathComponent:@"nclr-mod-community" isDirectory:YES];
         BOOL hasWasmStandardLibrary =
             [NSBundle.mainBundle URLForResource:@"horizon-wasm-std" withExtension:@"wasm"] != nil ||
@@ -197,7 +198,7 @@ NSDictionary *NCLRCommunityLink(NSURL *url) {
         if (minimum) config[@"minimumRevision"] = minimum;
         char *failure = NULL;
         self.core = nclr_community_open(CommunityJSON(config).UTF8String, &failure);
-        if (!self.core) return CommunityResult(failure) ?: @{@"error": @"注册中心初始化失败。"};
+        if (!self.core) return CommunityResult(failure) ?: @{@"error": NCLRT(@"ui.registry.center.initialization.failed")};
         NSURL *staging = [self.support URLByAppendingPathComponent:@"staging" isDirectory:YES];
         for (NSURL *item in [NSFileManager.defaultManager contentsOfDirectoryAtURL:staging
                     includingPropertiesForKeys:@[] options:NSDirectoryEnumerationSkipsHiddenFiles error:nil]) {
@@ -205,7 +206,7 @@ NSDictionary *NCLRCommunityLink(NSURL *url) {
         }
     }
     return CommunityResult(nclr_community_call(self.core, CommunityJSON(request).UTF8String))
-        ?: @{@"error": @"注册中心客户端返回了无法读取的结果。"};
+        ?: @{@"error": NCLRT(@"ui.the.registry.center.client.returned")};
 }
 
 - (void)send:(NSDictionary *)request completion:(NCLRCommunityResult)completion {
@@ -226,7 +227,7 @@ NSDictionary *NCLRCommunityLink(NSURL *url) {
      completion:(void (^)(NSString *, NSString *))completion {
     [self get:url size:size exact:exact into:nil timeout:25 completion:^(NSData *data, NSString *error) {
         NSString *body = data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : nil;
-        completion(body, error ?: (body ? nil : @"注册中心响应不是有效的 UTF-8 文本。"));
+        completion(body, error ?: (body ? nil : NCLRT(@"ui.the.registry.center.response.is")));
     }];
 }
 
@@ -310,7 +311,7 @@ NSDictionary *NCLRCommunityLink(NSURL *url) {
            lastError:(NSString *)lastError completion:(NCLRCommunityResult)completion {
     NSTimeInterval remaining = deadline - NSProcessInfo.processInfo.systemUptime;
     if (index >= urls.count || remaining <= 0) {
-        completion(nil, lastError ?: @"当前没有可用的受信任下载源。");
+        completion(nil, lastError ?: NCLRT(@"ui.there.are.currently.no.trusted"));
         return;
     }
     NSURL *staging = [self.support URLByAppendingPathComponent:@"staging" isDirectory:YES];
@@ -337,7 +338,7 @@ NSDictionary *NCLRCommunityLink(NSURL *url) {
 - (void)install:(NSDictionary *)selection completion:(NCLRCommunityResult)completion {
     dispatch_async(self.worker, ^{
         if (self.installing) {
-            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, @"另一项模组安装正在进行。"); });
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, NCLRT(@"ui.another.module.installation.is.in")); });
             return;
         }
         self.installing = YES;
@@ -462,7 +463,7 @@ static UITableViewCell *CommunityCell(NSString *title, NSString *detail, BOOL ac
         [self.tableView scrollToRowAtIndexPath:[NSIndexPath indexPathForRow:row inSection:1]
                             atScrollPosition:UITableViewScrollPositionTop animated:NO];
     } else {
-        self.status = [NSString stringWithFormat:@"注册中心没有版本 %@。", requested];
+        self.status = [NSString stringWithFormat:NCLRT(@"ui.the.registry.does.not.have"), requested];
         [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:0] withRowAnimation:UITableViewRowAnimationNone];
     }
 }
@@ -474,7 +475,7 @@ static UITableViewCell *CommunityCell(NSString *title, NSString *detail, BOOL ac
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
-    return section == 0 ? @"项目" : @"版本";
+    return section == 0 ? NCLRT(@"ui.projects") : NCLRT(@"ui.versions");
 }
 
 - (BOOL)canInstall:(NSDictionary *)version {
@@ -489,7 +490,7 @@ static UITableViewCell *CommunityCell(NSString *title, NSString *detail, BOOL ac
         if (authors.count) [lines addObject:[authors componentsJoinedByString:@"、"]];
         if ([self.project[@"license"] length]) [lines addObject:self.project[@"license"]];
         NSString *installed = CommunityString(self.project[@"installed"]);
-        if (installed.length) [lines addObject:[@"已安装 " stringByAppendingString:installed]];
+        if (installed.length) [lines addObject:[NCLRT(@"ui.installed.2") stringByAppendingString:installed]];
         NSString *description = CommunityString(self.project[@"description"]);
         if (description.length) [lines addObject:description];
         if (self.status.length) [lines addObject:self.status];
@@ -501,10 +502,10 @@ static UITableViewCell *CommunityCell(NSString *title, NSString *detail, BOOL ac
                                                    countStyle:NSByteCountFormatterCountStyleFile];
     NSString *state = nil;
     NSString *revocation = CommunityString(version[@"revocation"]);
-    if (![version[@"available"] boolValue]) state = revocation ? [@"已撤销 · " stringByAppendingString:revocation] : @"已下架";
-    else if (![version[@"supportedDevice"] boolValue]) state = @"此设备无法安装";
-    else if ([number isEqual:CommunityString(self.project[@"installed"])]) state = @"已安装";
-    else state = @"可安装";
+    if (![version[@"available"] boolValue]) state = revocation ? [NCLRT(@"ui.withdrawn") stringByAppendingString:revocation] : NCLRT(@"ui.unavailable");
+    else if (![version[@"supportedDevice"] boolValue]) state = NCLRT(@"ui.this.device.cannot.be.installed");
+    else if ([number isEqual:CommunityString(self.project[@"installed"])]) state = NCLRT(@"ui.installed");
+    else state = NCLRT(@"ui.installable");
     NSString *requirements = [NSString stringWithFormat:@"Minecraft %@ · API %@ · %@",
         [version[@"gameVersions"] componentsJoinedByString:@", "], version[@"apiVersion"],
         [version[@"platforms"] componentsJoinedByString:@", "]];
@@ -512,7 +513,7 @@ static UITableViewCell *CommunityCell(NSString *title, NSString *detail, BOOL ac
         [NSString stringWithFormat:@"%@ · %@ · %@", version[@"channel"], size, state],
         requirements, version[@"publishedAt"],
     ]];
-    if ([version[@"versionMismatch"] boolValue]) [detail addObject:@"版本不一致，可能不兼容"];
+    if ([version[@"versionMismatch"] boolValue]) [detail addObject:NCLRT(@"ui.versions.do.not.match.and")];
     if ([version[@"changelog"] length]) [detail addObject:version[@"changelog"]];
     return CommunityCell(number, [detail componentsJoinedByString:@"\n"], [self canInstall:version]);
 }
@@ -527,14 +528,14 @@ static UITableViewCell *CommunityCell(NSString *title, NSString *detail, BOOL ac
                                                    countStyle:NSByteCountFormatterCountStyleFile];
     NSString *capabilities = [version[@"capabilities"] componentsJoinedByString:@", "];
     NSString *message = [NSString stringWithFormat:
-        @"%@ · %@\n能力声明 %@\nSHA-256\n%@\n\n%@",
-        version[@"version"], size, capabilities.length ? capabilities : @"无", version[@"sha256"],
-        installed.length ? @"现有版本仅在匹配已签名文件时才会替换。"
-                         : @"安装后可在模组页启用。"];
+        NCLRT(@"ui.n.capability.statement.n.sha"),
+        version[@"version"], size, capabilities.length ? capabilities : NCLRT(@"ui.none"), version[@"sha256"],
+        installed.length ? NCLRT(@"ui.the.existing.version.will.only")
+                         : NCLRT(@"ui.can.be.enabled.on.the")];
     UIAlertController *confirm = [UIAlertController alertControllerWithTitle:self.project[@"name"]
         message:message preferredStyle:UIAlertControllerStyleAlert];
-    [confirm addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    [confirm addAction:[UIAlertAction actionWithTitle:installed ? @"下载并替换" : @"下载并安装"
+    [confirm addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [confirm addAction:[UIAlertAction actionWithTitle:installed ? NCLRT(@"ui.download.replace") : NCLRT(@"ui.download.and.install")
         style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
             [self installVersion:version installed:installed];
         }]];
@@ -546,7 +547,7 @@ static UITableViewCell *CommunityCell(NSString *title, NSString *detail, BOOL ac
     self.navigationController.modalInPresentation = YES;
     self.navigationItem.hidesBackButton = YES;
     self.navigationController.interactivePopGestureRecognizer.enabled = NO;
-    self.status = @"正在下载并校验模组…";
+    self.status = NCLRT(@"ui.downloading.and.verifying.mod");
     self.navigationItem.prompt = self.status;
     [self.tableView reloadData];
     [self.service install:@{
@@ -559,15 +560,15 @@ static UITableViewCell *CommunityCell(NSString *title, NSString *detail, BOOL ac
         self.navigationController.interactivePopGestureRecognizer.enabled = YES;
         self.navigationItem.prompt = nil;
         if (error) {
-            self.status = [@"安装失败 · " stringByAppendingString:error];
+            self.status = [NCLRT(@"ui.installation.was.unsuccessful.2") stringByAppendingString:error];
             [self.tableView reloadData];
-            UIAlertController *failed = [UIAlertController alertControllerWithTitle:@"安装失败"
+            UIAlertController *failed = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.installation.was.unsuccessful")
                 message:error preferredStyle:UIAlertControllerStyleAlert];
-            [failed addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
+            [failed addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.ok") style:UIAlertActionStyleDefault handler:nil]];
             if (self.view.window) [self presentViewController:failed animated:YES completion:nil];
             return;
         }
-        self.status = [value[@"enabled"] boolValue] ? @"安装完成，模组已启用。" : @"安装完成。可在模组页启用。";
+        self.status = [value[@"enabled"] boolValue] ? NCLRT(@"ui.installation.complete.the.module.has") : NCLRT(@"ui.installation.complete.can.be.enabled");
         [self.service send:@{@"op": @"project", @"id": self.project[@"id"]} completion:^(NSDictionary *project, NSString *unused) {
             if (project) self.project = project;
             [self.tableView reloadData];
@@ -596,14 +597,14 @@ static UITableViewCell *CommunityCell(NSString *title, NSString *detail, BOOL ac
 - (UIRectEdge)preferredScreenEdgesDeferringSystemGestures { return UIRectEdgeBottom; }
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"模组社区";
+    self.title = NCLRT(@"ui.modding.community");
     self.tableView.rowHeight = UITableViewAutomaticDimension;
     self.tableView.estimatedRowHeight = 56;
     self.definesPresentationContext = YES;
     UISearchController *search = [[UISearchController alloc] initWithSearchResultsController:nil];
     search.searchResultsUpdater = self;
     search.obscuresBackgroundDuringPresentation = NO;
-    search.searchBar.placeholder = @"搜索名称、作者或标签";
+    search.searchBar.placeholder = NCLRT(@"ui.search.by.name.author.or");
     self.navigationItem.searchController = search;
     self.navigationItem.hidesSearchBarWhenScrolling = NO;
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc]
@@ -625,7 +626,7 @@ static UITableViewCell *CommunityCell(NSString *title, NSString *detail, BOOL ac
 
 - (void)updateFilterMenu {
     __weak typeof(self) weakSelf = self;
-    UIAction *all = [UIAction actionWithTitle:@"全部分类" image:nil identifier:nil handler:^(__unused UIAction *action) {
+    UIAction *all = [UIAction actionWithTitle:NCLRT(@"ui.all.categories") image:nil identifier:nil handler:^(__unused UIAction *action) {
         weakSelf.category = nil;
         [weakSelf loadPage:0];
     }];
@@ -641,19 +642,19 @@ static UITableViewCell *CommunityCell(NSString *title, NSString *detail, BOOL ac
         filter.state = [idValue isEqual:self.category] ? UIMenuElementStateOn : UIMenuElementStateOff;
         [categories addObject:filter];
     }
-    UIAction *refresh = [UIAction actionWithTitle:@"刷新注册中心" image:nil identifier:nil handler:^(__unused UIAction *action) {
+    UIAction *refresh = [UIAction actionWithTitle:NCLRT(@"ui.refresh.registry.center") image:nil identifier:nil handler:^(__unused UIAction *action) {
         [weakSelf refreshRegistry];
     }];
-    UIMenu *menu = [UIMenu menuWithTitle:@"模组社区" children:@[
-        [UIMenu menuWithTitle:@"分类" children:categories], refresh,
+    UIMenu *menu = [UIMenu menuWithTitle:NCLRT(@"ui.modding.community") children:@[
+        [UIMenu menuWithTitle:NCLRT(@"ui.category") children:categories], refresh,
     ]];
-    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"筛选" menu:menu];
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:NCLRT(@"ui.filter") menu:menu];
 }
 
 - (void)refreshRegistry {
     if (self.updating) return;
     self.updating = YES;
-    self.status = @"正在校验注册中心…";
+    self.status = NCLRT(@"ui.verifying.the.registry.center");
     [self loadPage:0];
     [self.service refresh:^(NSDictionary *unused, NSString *error) {
         self.updating = NO;
@@ -720,19 +721,19 @@ static UITableViewCell *CommunityCell(NSString *title, NSString *detail, BOOL ac
         NSArray *warnings = self.catalog[@"warnings"];
         NSMutableArray *lines = [NSMutableArray array];
         if (self.status.length) [lines addObject:self.status];
-        if (revision) [lines addObject:[NSString stringWithFormat:@"已验证修订 %@ · Minecraft %@ · API %@",
+        if (revision) [lines addObject:[NSString stringWithFormat:NCLRT(@"ui.verified.revision.minecraft.api"),
             revision, self.catalog[@"game"], self.catalog[@"api"]]];
-        if (warnings.count) [lines addObject:[NSString stringWithFormat:@"%lu 个本地模组版本已撤销。", (unsigned long)warnings.count]];
-        if (!self.items.count && !self.updating && revision) [lines addObject:@"没有符合条件的项目。可以清除筛选或更改搜索词。"];
+        if (warnings.count) [lines addObject:[NSString stringWithFormat:NCLRT(@"ui.lu.local.mod.versions.have"), (unsigned long)warnings.count]];
+        if (!self.items.count && !self.updating && revision) [lines addObject:NCLRT(@"ui.no.items.meet.the.criteria")];
         return CommunityCell(@"NCLR Mods", [lines componentsJoinedByString:@"\n"], NO);
     }
-    if (row.row == (NSInteger)self.items.count) return CommunityCell(@"加载更多", nil, YES);
+    if (row.row == (NSInteger)self.items.count) return CommunityCell(NCLRT(@"ui.load.more"), nil, YES);
     NSDictionary *project = self.items[row.row];
     NSString *installed = CommunityString(project[@"installed"]);
     NSString *update = CommunityString(project[@"update"]);
     NSString *details = project[@"summary"];
-    if (installed) details = [details stringByAppendingFormat:@"\n已安装 %@%@", installed,
-        update ? [NSString stringWithFormat:@" · 更新至 %@", update] : @""];
+    if (installed) details = [details stringByAppendingFormat:NCLRT(@"ui.n.installed"), installed,
+        update ? [NSString stringWithFormat:NCLRT(@"ui.updated.to"), update] : @""];
     return CommunityCell(project[@"name"], details, YES);
 }
 

@@ -1,4 +1,5 @@
 #import <UIKit/UIKit.h>
+#import "NCLRLocalization.h"
 #import <Security/Security.h>
 
 
@@ -398,7 +399,7 @@ static void NCLRKeychainWrite(NSString *value) {
         [url stopAccessingSecurityScopedResource];
     }
     if (!ok && error) {
-        *error = copyError.localizedDescription ?: @"无法导入模组";
+        *error = copyError.localizedDescription ?: NCLRT(@"ui.unable.to.import.mod");
     }
     if (ok) {
         [self reloadMods];
@@ -464,7 +465,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
 
 - (void)fail:(NSString *)message presenter:(UIViewController *)presenter completion:(NCLRAuthCompletion)completion {
     dispatch_async(dispatch_get_main_queue(), ^{
-        completion(nil, nil, message ?: @"登录失败");
+        completion(nil, nil, message ?: NCLRT(@"ui.sign.in.failed"));
     });
     (void)presenter;
 }
@@ -485,7 +486,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
             NSDictionary *json = data.length > 0
                 ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
             if (![json isKindOfClass:[NSDictionary class]]) {
-                completion(nil, @"登录服务器返回了无法解析的响应");
+                completion(nil, NCLRT(@"ui.the.login.server.returned.an"));
                 return;
             }
             completion(json, nil);
@@ -524,7 +525,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
                 presenter:(UIViewController *)presenter
                completion:(NCLRAuthCompletion)completion {
     if (clientId.length == 0) {
-        completion(nil, nil, @"请先配置 Azure Client ID");
+        completion(nil, nil, NCLRT(@"ui.please.configure.the.azure.client"));
         return;
     }
     __weak typeof(self) weakSelf = self;
@@ -537,7 +538,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
        completion:^(NSDictionary *json, NSString *error) {
         if (error || json[@"error"]) {
             dispatch_async(dispatch_get_main_queue(), ^{
-                completion(nil, nil, error ?: NCLRString(json[@"error_description"]) ?: @"无法开始登录");
+                completion(nil, nil, error ?: NCLRString(json[@"error_description"]) ?: NCLRT(@"ui.unable.to.start.login"));
             });
             return;
         }
@@ -548,28 +549,28 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
         NSInteger interval = [json[@"interval"] integerValue];
         if (deviceCode.length == 0 || userCode.length == 0) {
             dispatch_async(dispatch_get_main_queue(), ^{
-                completion(nil, nil, @"设备码响应不完整");
+                completion(nil, nil, NCLRT(@"ui.incomplete.device.code.response"));
             });
             return;
         }
         dispatch_async(dispatch_get_main_queue(), ^{
             UIAlertController *alert = [UIAlertController
-                alertControllerWithTitle:@"使用 Microsoft 登录"
+                alertControllerWithTitle:NCLRT(@"ui.sign.in.with.microsoft")
                                  message:[NSString stringWithFormat:
-                                    @"在浏览器打开登录页，输入代码：\n\n%@", userCode]
+                                    NCLRT(@"ui.open.the.login.page.in"), userCode]
                           preferredStyle:UIAlertControllerStyleAlert];
-            [alert addAction:[UIAlertAction actionWithTitle:@"复制代码" style:UIAlertActionStyleDefault
+            [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.copy.code") style:UIAlertActionStyleDefault
                 handler:^(UIAlertAction *action) {
                     UIPasteboard.generalPasteboard.string = userCode;
                 }]];
-            [alert addAction:[UIAlertAction actionWithTitle:@"打开浏览器" style:UIAlertActionStyleDefault
+            [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.open.browser") style:UIAlertActionStyleDefault
                 handler:^(UIAlertAction *action) {
                     NSURL *url = verification.length > 0 ? [NSURL URLWithString:verification] : nil;
                     if (url) {
                         [UIApplication.sharedApplication openURL:url options:@{} completionHandler:nil];
                     }
                 }]];
-            [alert addAction:[UIAlertAction actionWithTitle:@"开始等待" style:UIAlertActionStyleDefault
+            [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.start.waiting") style:UIAlertActionStyleDefault
                 handler:^(UIAlertAction *action) {
                     [weakSelf pollWithClientId:clientId
                                     deviceCode:deviceCode
@@ -620,7 +621,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
             });
             return;
         }
-        NSString *message = NCLRString(json[@"error_description"]) ?: code ?: @"登录未完成";
+        NSString *message = NCLRString(json[@"error_description"]) ?: code ?: NCLRT(@"ui.login.incomplete");
         dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, nil, message); });
     }];
 }
@@ -643,7 +644,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
         NSString *uhs = xui.count > 0 ? NCLRString(xui.firstObject[@"uhs"]) : nil;
         if (error || xblToken.length == 0 || uhs.length == 0) {
             dispatch_async(dispatch_get_main_queue(), ^{
-                completion(nil, nil, error ?: @"Xbox Live 认证失败");
+                completion(nil, nil, error ?: NCLRT(@"ui.xbox.live.authentication.failed"));
             });
             return;
         }
@@ -657,7 +658,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
             NSString *xstsToken = NCLRString(xsts[@"Token"]);
             if (xstsError || xstsToken.length == 0) {
                 NSString *message = xstsError ?: NCLRString(xsts[@"Message"]) ?:
-                    @"XSTS 认证失败（账号可能没有 Minecraft: Java Edition）";
+                    NCLRT(@"ui.xsts.authentication.failed.account.may");
                 dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, nil, message); });
                 return;
             }
@@ -669,7 +670,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
                 NSString *mcToken = NCLRString(mc[@"access_token"]);
                 if (mcError || mcToken.length == 0) {
                     dispatch_async(dispatch_get_main_queue(), ^{
-                        completion(nil, nil, mcError ?: @"无法换取 Minecraft token");
+                        completion(nil, nil, mcError ?: NCLRT(@"ui.unable.to.exchange.for.minecraft"));
                     });
                     return;
                 }
@@ -686,7 +687,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
    forHTTPHeaderField:@"Authorization"];
     [[NSURLSession.sharedSession dataTaskWithRequest:request
         completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
-            NSString *name = @"Minecraft 玩家";
+            NSString *name = NCLRT(@"ui.minecraft.player");
             if (data.length > 0) {
                 NSDictionary *json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
                 if ([json isKindOfClass:[NSDictionary class]]) {
@@ -862,7 +863,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
     [self setupPage];
     NCLRStore *store = NCLRStore.shared;
     NCLRVersion *selected = store.selected;
-    [self.stack addArrangedSubview:[self headerWithTitle:@"主页"
+    [self.stack addArrangedSubview:[self headerWithTitle:NCLRT(@"ui.home")
                                                 subtitle:@"Minecraft: Java Edition · NCLR"
                                              actionTitle:nil action:nil]];
 
@@ -876,15 +877,15 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
                                color:NCLRColor(0.93, 0.96, 1.0, 1.0)];
     NSString *gameText = selected.gameVersion ?: @"26.3";
     NSString *loaderText = selected.loader ?: @"Vanilla";
-    NSString *stateText = selected.installed ? @"已安装" : @"配置文件";
+    NSString *stateText = selected.installed ? NCLRT(@"ui.installed") : NCLRT(@"ui.profiles");
     UILabel *heroDetail = [self label:[NSString stringWithFormat:@"%@ · %@ · %@",
         gameText, loaderText, stateText]
                                   size:11.0 weight:UIFontWeightRegular
                                  color:NCLRColor(0.59, 0.72, 0.73, 1.0)];
-    UIButton *launch = [self button:@"启动游戏" action:@selector(launchTapped) primary:YES];
+    UIButton *launch = [self button:NCLRT(@"ui.start.game") action:@selector(launchTapped) primary:YES];
     launch.titleLabel.font = [UIFont systemFontOfSize:17.0 weight:UIFontWeightBold];
     [launch.heightAnchor constraintEqualToConstant:50.0].active = YES;
-    UILabel *hint = [self label:@"启动器与游戏端分离；版本、模组和账号由 NCLR 管理。"
+    UILabel *hint = [self label:NCLRT(@"ui.the.launcher.is.separated.from")
                            size:10.0 weight:UIFontWeightRegular
                           color:NCLRColor(0.45, 0.55, 0.63, 1.0)];
     UIStackView *heroStack = [[UIStackView alloc] initWithArrangedSubviews:
@@ -905,11 +906,11 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
     stats.axis = UILayoutConstraintAxisHorizontal;
     stats.spacing = 10.0;
     stats.distribution = UIStackViewDistributionFillEqually;
-    NSArray *statTitles = @[@"版本", @"模组", @"账号"];
+    NSArray *statTitles = @[NCLRT(@"ui.versions"), NCLRT(@"ui.mods"), NCLRT(@"ui.account")];
     BOOL premium = NCLRAuth.shared.developerPremium || NCLRAuth.shared.token.length > 0;
     NSString *accountText = premium
-        ? (NCLRAuth.shared.name ?: @"正版用户")
-        : @"未登录";
+        ? (NCLRAuth.shared.name ?: NCLRT(@"ui.genuine.users"))
+        : NCLRT(@"ui.not.signed.in");
     NSArray *statValues = @[
         [NSString stringWithFormat:@"%lu", (unsigned long)store.versions.count],
         [NSString stringWithFormat:@"%lu", (unsigned long)store.mods.count],
@@ -942,7 +943,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
                                  detail:[NSString stringWithFormat:@"%@ · %@",
                                     version.gameVersion, version.loader]];
         NSString *badgeTitle = [version.identifier isEqualToString:store.selectedVersion]
-            ? @"当前" : (version.installed ? @"已安装" : @"配置");
+            ? NCLRT(@"ui.current") : (version.installed ? NCLRT(@"ui.installed") : NCLRT(@"ui.configure"));
         UIColor *badgeColor = [version.identifier isEqualToString:store.selectedVersion]
             ? NCLRColor(0.55, 1.0, 0.78, 1.0)
             : NCLRColor(0.55, 0.64, 0.72, 1.0);
@@ -963,8 +964,8 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
     }
 
     UIView *activity = [self card];
-    UILabel *activityTitle = [self eyebrow:@"状态"];
-    UILabel *activityText = [self label:@"启动器已就绪。版本切换和模组列表保存在本机；游戏端通过 nclr-game:// 接入。"
+    UILabel *activityTitle = [self eyebrow:NCLRT(@"ui.status")];
+    UILabel *activityText = [self label:NCLRT(@"ui.launcher.is.ready.version.switching")
                                     size:12.0 weight:UIFontWeightRegular
                                    color:NCLRColor(0.66, 0.76, 0.84, 1.0)];
     UIStackView *activityStack = [[UIStackView alloc] initWithArrangedSubviews:@[activityTitle, activityText]];
@@ -991,10 +992,10 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
         return;
     }
     UIAlertController *alert = [UIAlertController
-        alertControllerWithTitle:@"游戏端未接入"
-                         message:@"启动器已经完成版本和模组管理。游戏端安装后，会通过 nclr-game://launch?version=… 接收当前版本；这样启动器可以持续运行，不需要退出重启。"
+        alertControllerWithTitle:NCLRT(@"ui.the.game.terminal.is.not")
+                         message:NCLRT(@"ui.the.launcher.has.completed.version")
                   preferredStyle:UIAlertControllerStyleAlert];
-    [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.ok") style:UIAlertActionStyleDefault handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];
 }
 @end
@@ -1006,18 +1007,18 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
 - (void)viewDidLoad {
     [super viewDidLoad];
     [self setupPage];
-    [self.stack addArrangedSubview:[self headerWithTitle:@"版本"
-                                                subtitle:@"选择、创建和管理游戏配置"
-                                             actionTitle:@"添加版本" action:@selector(addVersion)]];
+    [self.stack addArrangedSubview:[self headerWithTitle:NCLRT(@"ui.versions")
+                                                subtitle:NCLRT(@"ui.select.create.and.manage.game")
+                                             actionTitle:NCLRT(@"ui.add.version") action:@selector(addVersion)]];
     NCLRStore *store = NCLRStore.shared;
     for (NCLRVersion *version in store.versions) {
         UIView *card = [self card];
         UIView *row = [self rowWithTitle:version.name
                                  detail:[NSString stringWithFormat:@"%@ · %@ · %@",
                                     version.gameVersion, version.loader,
-                                    version.installed ? @"已安装" : @"仅配置"]];
+                                    version.installed ? NCLRT(@"ui.installed") : NCLRT(@"ui.config.only")]];
         NSString *selectTitle = [version.identifier isEqualToString:store.selectedVersion]
-            ? @"当前" : @"选择";
+            ? NCLRT(@"ui.current") : NCLRT(@"ui.select");
         UIButton *select = [self button:selectTitle
                                      action:@selector(selectTapped:) primary:NO];
         select.tag = [store.versions indexOfObject:version];
@@ -1034,29 +1035,29 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
         ]];
         [self.stack addArrangedSubview:card];
     }
-    UILabel *note = [self label:@"版本配置会保存在本机。实际下载、校验和游戏启动由游戏端完成；启动器不绑定引擎生命周期。"
+    UILabel *note = [self label:NCLRT(@"ui.the.version.configuration.will.be")
                             size:10.0 weight:UIFontWeightRegular
                            color:NCLRColor(0.45, 0.55, 0.63, 1.0)];
     [self.stack addArrangedSubview:note];
 }
 
 - (void)addVersion {
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"添加版本"
-                                                                   message:@"创建本地配置。真实文件安装会由游戏端完成。"
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.add.version")
+                                                                   message:NCLRT(@"ui.create.local.configuration.the.actual")
                                                             preferredStyle:UIAlertControllerStyleAlert];
     [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
-        field.placeholder = @"名称，例如 Fabric 26.3";
+        field.placeholder = NCLRT(@"ui.name.e.g.fabric.26");
     }];
     [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
-        field.placeholder = @"游戏版本，例如 26.3";
+        field.placeholder = NCLRT(@"ui.game.version.e.g.26");
         field.text = @"26.3";
     }];
     [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
-        field.placeholder = @"加载器：Vanilla / Fabric / Forge / NeoForge";
+        field.placeholder = NCLRT(@"ui.loader.vanilla.fabric.forge.neoforge");
         field.text = @"Vanilla";
     }];
-    [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"创建" style:UIAlertActionStyleDefault
+    [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.create") style:UIAlertActionStyleDefault
         handler:^(UIAlertAction *action) {
             NSString *name = alert.textFields[0].text;
             NSString *game = alert.textFields[1].text;
@@ -1083,13 +1084,13 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
 - (void)viewDidLoad {
     [super viewDidLoad];
     [self setupPage];
-    [self.stack addArrangedSubview:[self headerWithTitle:@"模组"
-                                                subtitle:@"导入、启用和删除本地模组"
-                                             actionTitle:@"导入模组" action:@selector(importTapped)]];
+    [self.stack addArrangedSubview:[self headerWithTitle:NCLRT(@"ui.mods")
+                                                subtitle:NCLRT(@"ui.import.enable.and.delete.local")
+                                             actionTitle:NCLRT(@"ui.import.module") action:@selector(importTapped)]];
     NCLRStore *store = NCLRStore.shared;
     if (store.mods.count == 0) {
         UIView *card = [self card];
-        UILabel *empty = [self label:@"还没有模组。点击右上角导入 .jar / .hmod 文件。"
+        UILabel *empty = [self label:NCLRT(@"ui.no.mods.yet.click.on")
                                 size:13.0 weight:UIFontWeightRegular
                                color:NCLRColor(0.6, 0.7, 0.78, 1.0)];
         [card addSubview:empty];
@@ -1128,7 +1129,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
         ]];
         [self.stack addArrangedSubview:card];
     }
-    UILabel *note = [self label:@"iOS 启动器只负责管理 mods 目录和启用状态；实际注入由游戏端完成。"
+    UILabel *note = [self label:NCLRT(@"ui.the.ios.launcher.is.only")
                             size:10.0 weight:UIFontWeightRegular
                            color:NCLRColor(0.45, 0.55, 0.63, 1.0)];
     [self.stack addArrangedSubview:note];
@@ -1146,10 +1147,10 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
     didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     NSString *error = nil;
     if (![NCLRStore.shared importModAtURL:urls.firstObject error:&error]) {
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"导入失败"
-                                                                       message:error ?: @"无法导入"
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.import.failed")
+                                                                       message:error ?: NCLRT(@"ui.cannot.import")
                                                                 preferredStyle:UIAlertControllerStyleAlert];
-        [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
+        [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.ok") style:UIAlertActionStyleDefault handler:nil]];
         [self presentViewController:alert animated:YES completion:nil];
         return;
     }
@@ -1171,12 +1172,12 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
 - (void)viewDidLoad {
     [super viewDidLoad];
     [self setupPage];
-    [self.stack addArrangedSubview:[self headerWithTitle:@"账号" subtitle:@"Microsoft / Minecraft 正版账号"
+    [self.stack addArrangedSubview:[self headerWithTitle:NCLRT(@"ui.account") subtitle:NCLRT(@"ui.microsoft.minecraft.genuine.account")
                                              actionTitle:nil action:nil]];
     NCLRAuth *auth = NCLRAuth.shared;
     BOOL premium = auth.developerPremium || auth.token.length > 0;
     UIView *account = [self card];
-    NSString *avatarText = premium ? [(auth.name ?: @"正") substringToIndex:1] : @"N";
+    NSString *avatarText = premium ? [(auth.name ?: NCLRT(@"ui.official.2")) substringToIndex:1] : @"N";
     UILabel *avatar = [self label:avatarText
                              size:24.0 weight:UIFontWeightBold
                             color:NCLRColor(0.55, 1.0, 0.78, 1.0)];
@@ -1185,17 +1186,17 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
     avatar.layer.cornerRadius = 23.0;
     avatar.layer.masksToBounds = YES;
     avatar.translatesAutoresizingMaskIntoConstraints = NO;
-    NSString *nameText = premium ? (auth.name ?: @"正版用户（开发者默认）") : @"未登录";
+    NSString *nameText = premium ? (auth.name ?: NCLRT(@"ui.genuine.user.developer.default")) : NCLRT(@"ui.not.signed.in");
     UILabel *name = [self label:nameText
                             size:20.0 weight:UIFontWeightSemibold
                            color:NCLRColor(0.93, 0.96, 1.0, 1.0)];
     NSString *detailText = auth.token.length > 0
-        ? @"Minecraft Services token 已保存在 Keychain"
-        : @"L1 开发者测试版默认正版，可直接启动游戏";
+        ? NCLRT(@"ui.minecraft.services.token.is.saved")
+        : NCLRT(@"ui.the.l1.developer.test.version");
     UILabel *detail = [self label:detailText
                              size:11.0 weight:UIFontWeightRegular
                             color:NCLRColor(0.55, 0.64, 0.73, 1.0)];
-    NSString *loginText = auth.token.length > 0 ? @"退出登录" : @"登录正式账号";
+    NSString *loginText = auth.token.length > 0 ? NCLRT(@"ui.log.out") : NCLRT(@"ui.log.in.to.official.account");
     UIButton *login = [self button:loginText
                             action:@selector(loginTapped) primary:auth.token.length == 0];
     [account addSubview:avatar];
@@ -1223,10 +1224,10 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
     UIView *client = [self card];
     UILabel *clientTitle = [self eyebrow:@"AZURE CLIENT ID"];
     UILabel *clientValue = [self label:NCLRStore.shared.clientId.length > 0
-                                        ? NCLRStore.shared.clientId : @"未配置"
+                                        ? NCLRStore.shared.clientId : NCLRT(@"ui.not.configured")
                                  size:12.0 weight:UIFontWeightRegular
                                 color:NCLRColor(0.66, 0.76, 0.84, 1.0)];
-    UIButton *configure = [self button:@"配置" action:@selector(configClientId) primary:NO];
+    UIButton *configure = [self button:NCLRT(@"ui.configure") action:@selector(configClientId) primary:NO];
     [client addSubview:clientTitle];
     [client addSubview:clientValue];
     [client addSubview:configure];
@@ -1243,7 +1244,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
     ]];
     [self.stack addArrangedSubview:client];
 
-    UILabel *legal = [self label:@"启动器只在你主动登录时联系 Microsoft / Minecraft Services。不会内置公共 Client ID，也不提供离线绕过。"
+    UILabel *legal = [self label:NCLRT(@"ui.the.launcher.only.contacts.microsoft")
                              size:10.0 weight:UIFontWeightRegular
                             color:NCLRColor(0.45, 0.55, 0.63, 1.0)];
     [self.stack addArrangedSubview:legal];
@@ -1251,15 +1252,15 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
 
 - (void)configClientId {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Azure Client ID"
-                                                                   message:@"填入你自己的 Azure Application (client) ID。"
+                                                                   message:NCLRT(@"ui.fill.in.your.own.azure")
                                                             preferredStyle:UIAlertControllerStyleAlert];
     [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
         field.placeholder = @"00000000-0000-0000-0000-000000000000";
         field.text = NCLRStore.shared.clientId;
         field.autocapitalizationType = UITextAutocapitalizationTypeNone;
     }];
-    [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"保存" style:UIAlertActionStyleDefault
+    [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.save") style:UIAlertActionStyleDefault
         handler:^(UIAlertAction *action) {
             NCLRStore *store = NCLRStore.shared;
             store.clientId = [alert.textFields.firstObject.text
@@ -1285,10 +1286,10 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
                              presenter:self
                             completion:^(NSString *token, NSString *name, NSString *error) {
         if (error) {
-            UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"登录失败"
+            UIAlertController *alert = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.sign.in.failed")
                                                                            message:error
                                                                     preferredStyle:UIAlertControllerStyleAlert];
-            [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
+            [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.ok") style:UIAlertActionStyleDefault handler:nil]];
             [weakSelf presentViewController:alert animated:YES completion:nil];
             return;
         }
@@ -1314,12 +1315,12 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
 - (void)viewDidLoad {
     [super viewDidLoad];
     [self setupPage];
-    [self.stack addArrangedSubview:[self headerWithTitle:@"设置" subtitle:@"启动器、存储和关于"
+    [self.stack addArrangedSubview:[self headerWithTitle:NCLRT(@"ui.settings") subtitle:NCLRT(@"ui.launcher.storage.and.about")
                                              actionTitle:nil action:nil]];
 
     UIView *mode = [self card];
-    UILabel *modeTitle = [self eyebrow:@"启动器架构"];
-    UILabel *modeText = [self label:@"NCLR 只运行启动器本身：账号、版本、模组、设置都在这里管理。游戏端是独立应用，通过 nclr-game:// 接收版本；不需要退出启动器，也不再使用单生命周期切换。"
+    UILabel *modeTitle = [self eyebrow:NCLRT(@"ui.launcher.architecture")];
+    UILabel *modeText = [self label:NCLRT(@"ui.ktan.launcher.only.runs.the")
                                   size:12.0 weight:UIFontWeightRegular
                                  color:NCLRColor(0.66, 0.76, 0.84, 1.0)];
     UIStackView *modeStack = [[UIStackView alloc] initWithArrangedSubviews:@[modeTitle, modeText]];
@@ -1336,11 +1337,11 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
     [self.stack addArrangedSubview:mode];
 
     UIView *storage = [self card];
-    UILabel *storageTitle = [self eyebrow:@"存储"];
+    UILabel *storageTitle = [self eyebrow:NCLRT(@"ui.storage")];
     UILabel *storagePath = [self label:NCLRDocuments() size:10.0 weight:UIFontWeightRegular
                                   color:NCLRColor(0.56, 0.66, 0.74, 1.0)];
     storagePath.font = [UIFont monospacedSystemFontOfSize:10.0 weight:UIFontWeightRegular];
-    UILabel *storageDetail = [self label:@"版本、mods 和 launcher.json 都在 Documents；可在文件 App 中查看。"
+    UILabel *storageDetail = [self label:NCLRT(@"ui.versions.mods.and.launcher.json")
                                     size:11.0 weight:UIFontWeightRegular
                                    color:NCLRColor(0.55, 0.64, 0.73, 1.0)];
     UIStackView *storageStack = [[UIStackView alloc] initWithArrangedSubviews:
@@ -1358,8 +1359,8 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
     [self.stack addArrangedSubview:storage];
 
     UIView *about = [self card];
-    UILabel *aboutTitle = [self eyebrow:@"关于"];
-    UILabel *aboutText = [self label:@"NCLR Launcher L1 · 开发者测试版\n作者 ZRXMAXLNX、可心\nMinecraft 是 Mojang / Microsoft 的产品；本项目不是官方产品。"
+    UILabel *aboutTitle = [self eyebrow:NCLRT(@"ui.about")];
+    UILabel *aboutText = [self label:NCLRT(@"ui.ktan.launcher.l1.developer.beta")
                                   size:11.0 weight:UIFontWeightRegular
                                  color:NCLRColor(0.6, 0.7, 0.78, 1.0)];
     UIStackView *aboutStack = [[UIStackView alloc] initWithArrangedSubviews:@[aboutTitle, aboutText]];
@@ -1375,10 +1376,10 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
     ]];
     [self.stack addArrangedSubview:about];
 
-    UIButton *keymap = [self button:@"编辑游戏内按键映射" action:@selector(openKeymap) primary:NO];
+    UIButton *keymap = [self button:NCLRT(@"ui.edit.in.game.key.mappings") action:@selector(openKeymap) primary:NO];
     [self.stack addArrangedSubview:keymap];
 
-    UIButton *clear = [self button:@"清除本地启动器数据" action:@selector(clearData) primary:NO];
+    UIButton *clear = [self button:NCLRT(@"ui.clear.local.launcher.data") action:@selector(clearData) primary:NO];
     clear.layer.borderColor = NCLRColor(0.95, 0.35, 0.35, 0.5).CGColor;
     [self.stack addArrangedSubview:clear];
 }
@@ -1390,11 +1391,11 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
 }
 
 - (void)clearData {
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"清除本地数据"
-                                                                   message:@"会删除启动器配置、版本配置和模组文件，且不可恢复。"
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.clear.local.data")
+                                                                   message:NCLRT(@"ui.the.launcher.configuration.version.configu")
                                                             preferredStyle:UIAlertControllerStyleActionSheet];
-    [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"清除" style:UIAlertActionStyleDestructive
+    [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.clear") style:UIAlertActionStyleDestructive
         handler:^(UIAlertAction *action) {
             [[NSFileManager defaultManager] removeItemAtPath:NCLRStore.shared.configPath error:nil];
             [[NSFileManager defaultManager] removeItemAtPath:NCLRStore.shared.modsDirectory error:nil];
@@ -1419,15 +1420,15 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
     self.keyButtons = [NSMutableArray array];
     self.previewButtons = [NSMutableDictionary dictionary];
     [self setupPage];
-    [self.stack addArrangedSubview:[self headerWithTitle:@"按键映射"
-                                                subtitle:@"L1 开发者测试 · 游戏内按键和按键大小"
+    [self.stack addArrangedSubview:[self headerWithTitle:NCLRT(@"ui.key.mapping")
+                                                subtitle:NCLRT(@"ui.l1.developer.test.in.game")
                                              actionTitle:nil action:nil]];
 
     UIView *menu = [self card];
-    self.menuToggle = [self button:@"按键设置  ▾" action:@selector(toggleMenu) primary:NO];
+    self.menuToggle = [self button:NCLRT(@"ui.button.settings.2") action:@selector(toggleMenu) primary:NO];
     self.menuToggle.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
     self.menuToggle.titleLabel.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightSemibold];
-    UILabel *sizeLabel = [self label:@"按键大小" size:12.0 weight:UIFontWeightSemibold
+    UILabel *sizeLabel = [self label:NCLRT(@"ui.button.size") size:12.0 weight:UIFontWeightSemibold
                                color:NCLRColor(0.82, 0.88, 0.94, 1.0)];
     self.sizeSlider = [[UISlider alloc] init];
     self.sizeSlider.translatesAutoresizingMaskIntoConstraints = NO;
@@ -1448,7 +1449,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
     self.sizeRow.hidden = YES;
     self.sizeRow.translatesAutoresizingMaskIntoConstraints = NO;
     [self.sizeValue.widthAnchor constraintEqualToConstant:48.0].active = YES;
-    UIButton *addKey = [self button:@"+ 添加按键" action:@selector(addKeyTapped) primary:NO];
+    UIButton *addKey = [self button:NCLRT(@"ui.add.button") action:@selector(addKeyTapped) primary:NO];
     UIStackView *menuStack = [[UIStackView alloc] initWithArrangedSubviews:
         @[self.menuToggle, self.sizeRow, addKey]];
     menuStack.axis = UILayoutConstraintAxisVertical;
@@ -1464,7 +1465,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
     [self.stack addArrangedSubview:menu];
 
     UIView *previewCard = [self card];
-    UILabel *previewLabel = [self eyebrow:@"游戏内布局预览 · 拖动按键调整位置"];
+    UILabel *previewLabel = [self eyebrow:NCLRT(@"ui.in.game.layout.preview.drag")];
     self.preview = [[UIView alloc] init];
     self.preview.translatesAutoresizingMaskIntoConstraints = NO;
     self.preview.backgroundColor = NCLRColor(0.02, 0.035, 0.045, 1.0);
@@ -1498,8 +1499,8 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
     }
     [self.stack addArrangedSubview:previewCard];
 
-    NSArray<NSString *> *names = @[@"前进", @"后退", @"左移", @"右移", @"跳跃",
-                                   @"潜行", @"冲刺", @"攻击", @"使用", @"背包"];
+    NSArray<NSString *> *names = @[NCLRT(@"ui.forward"), NCLRT(@"ui.back"), NCLRT(@"ui.move.left"), NCLRT(@"ui.move.right"), NCLRT(@"ui.jump"),
+                                   NCLRT(@"ui.sneak"), NCLRT(@"ui.sprint"), NCLRT(@"ui.attack"), NCLRT(@"ui.use"), NCLRT(@"ui.inventory")];
     NSArray<NSString *> *keys = @[@"forward", @"back", @"left", @"right", @"jump",
                                   @"sneak", @"sprint", @"attack", @"use", @"inventory"];
     for (NSInteger i = 0; i < names.count; i++) {
@@ -1527,14 +1528,14 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
         [self.stack addArrangedSubview:card];
     }
 
-    UILabel *path = [self label:[NSString stringWithFormat:@"保存到：%@", NCLRKeymap.shared.path]
+    UILabel *path = [self label:[NSString stringWithFormat:NCLRT(@"ui.save.to"), NCLRKeymap.shared.path]
                             size:10.0 weight:UIFontWeightRegular
                            color:NCLRColor(0.45, 0.55, 0.63, 1.0)];
     path.font = [UIFont monospacedSystemFontOfSize:10.0 weight:UIFontWeightRegular];
     [self.stack addArrangedSubview:path];
 
-    UIButton *save = [self button:@"保存" action:@selector(saveKeymap) primary:YES];
-    UIButton *exit = [self button:@"退出" action:@selector(exitKeymap) primary:NO];
+    UIButton *save = [self button:NCLRT(@"ui.save") action:@selector(saveKeymap) primary:YES];
+    UIButton *exit = [self button:NCLRT(@"ui.quit") action:@selector(exitKeymap) primary:NO];
     UIStackView *actions = [[UIStackView alloc] initWithArrangedSubviews:@[save, exit]];
     actions.axis = UILayoutConstraintAxisHorizontal;
     actions.spacing = 10.0;
@@ -1544,8 +1545,8 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
 
 - (void)toggleMenu {
     self.sizeRow.hidden = !self.sizeRow.hidden;
-    self.menuToggle.titleLabel.text = self.sizeRow.hidden ? @"按键设置  ▾" : @"按键设置  ▴";
-    [self.menuToggle setTitle:(self.sizeRow.hidden ? @"按键设置  ▾" : @"按键设置  ▴")
+    self.menuToggle.titleLabel.text = self.sizeRow.hidden ? NCLRT(@"ui.button.settings.2") : NCLRT(@"ui.button.settings");
+    [self.menuToggle setTitle:(self.sizeRow.hidden ? NCLRT(@"ui.button.settings.2") : NCLRT(@"ui.button.settings"))
                      forState:UIControlStateNormal];
 }
 
@@ -1600,18 +1601,18 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
 }
 
 - (void)addKeyTapped {
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"添加按键"
-                                                                   message:@"输入按键标识和显示文本，例如 fly / 飞行"
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.add.key")
+                                                                   message:NCLRT(@"ui.enter.key.identification.and.display")
                                                             preferredStyle:UIAlertControllerStyleAlert];
     [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
-        field.placeholder = @"标识，例如 fly";
+        field.placeholder = NCLRT(@"ui.identification.such.as.fly");
         field.autocapitalizationType = UITextAutocapitalizationTypeNone;
     }];
     [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
-        field.placeholder = @"显示文本，例如 飞行";
+        field.placeholder = NCLRT(@"ui.display.text.such.as.flying");
     }];
-    [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"添加" style:UIAlertActionStyleDefault
+    [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.add") style:UIAlertActionStyleDefault
         handler:^(UIAlertAction *action) {
             NSString *key = [alert.textFields[0].text
                 stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
@@ -1621,10 +1622,10 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
                 return;
             }
             [NCLRKeymap.shared addKey:key label:label];
-            UIAlertController *done = [UIAlertController alertControllerWithTitle:@"已添加"
-                                                                         message:@"保存并退出后重新打开编辑器即可看到新按键。"
+            UIAlertController *done = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.added")
+                                                                         message:NCLRT(@"ui.save.and.exit.and.reopen")
                                                                   preferredStyle:UIAlertControllerStyleAlert];
-            [done addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
+            [done addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.ok") style:UIAlertActionStyleDefault handler:nil]];
             [self presentViewController:done animated:YES completion:nil];
         }]];
     [self presentViewController:alert animated:YES completion:nil];
@@ -1633,22 +1634,22 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
 - (void)editKey:(UIButton *)sender {
     NSArray<NSString *> *keys = @[@"forward", @"back", @"left", @"right", @"jump",
                                   @"sneak", @"sprint", @"attack", @"use", @"inventory"];
-    NSArray<NSString *> *names = @[@"前进", @"后退", @"左移", @"右移", @"跳跃",
-                                   @"潜行", @"冲刺", @"攻击", @"使用", @"背包"];
+    NSArray<NSString *> *names = @[NCLRT(@"ui.forward"), NCLRT(@"ui.back"), NCLRT(@"ui.move.left"), NCLRT(@"ui.move.right"), NCLRT(@"ui.jump"),
+                                   NCLRT(@"ui.sneak"), NCLRT(@"ui.sprint"), NCLRT(@"ui.attack"), NCLRT(@"ui.use"), NCLRT(@"ui.inventory")];
     if (sender.tag < 0 || sender.tag >= (NSInteger)keys.count) {
         return;
     }
     NSString *key = keys[sender.tag];
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:names[sender.tag]
-                                                                   message:@"输入新的按键名称，例如 W、Space、MouseLeft、E"
+                                                                   message:NCLRT(@"ui.enter.a.new.key.name")
                                                             preferredStyle:UIAlertControllerStyleAlert];
     [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
         field.text = NCLRKeymap.shared.bindings[key];
         field.autocapitalizationType = UITextAutocapitalizationTypeNone;
         field.autocorrectionType = UITextAutocorrectionTypeNo;
     }];
-    [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"确定" style:UIAlertActionStyleDefault
+    [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.ok.2") style:UIAlertActionStyleDefault
         handler:^(UIAlertAction *action) {
             NSString *value = [alert.textFields.firstObject.text
                 stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
@@ -1663,11 +1664,11 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
 - (void)saveKeymap {
     NCLRKeymap.shared.buttonSize = self.sizeSlider.value;
     [NCLRKeymap.shared save];
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"已保存"
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.saved")
                                                                    message:[NSString stringWithFormat:
-                                                                    @"按键映射已写入：\n%@", NCLRKeymap.shared.path]
+                                                                    NCLRT(@"ui.key.mapping.has.been.written"), NCLRKeymap.shared.path]
                                                             preferredStyle:UIAlertControllerStyleAlert];
-    [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.ok") style:UIAlertActionStyleDefault handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];
 }
 
@@ -1760,7 +1761,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
     nav.axis = UILayoutConstraintAxisVertical;
     nav.spacing = 4.0;
     nav.translatesAutoresizingMaskIntoConstraints = NO;
-    NSArray *names = @[@"主页", @"版本", @"模组", @"账号", @"设置"];
+    NSArray *names = @[NCLRT(@"ui.home"), NCLRT(@"ui.versions"), NCLRT(@"ui.mods"), NCLRT(@"ui.account"), NCLRT(@"ui.settings")];
     NSArray *symbols = @[@"house.fill", @"square.stack.3d.up.fill", @"puzzlepiece.extension.fill",
                          @"person.crop.circle.fill", @"gearshape.fill"];
     NSMutableArray *buttons = [NSMutableArray array];
@@ -1807,9 +1808,9 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
     avatar.layer.cornerRadius = 16.0;
     avatar.layer.masksToBounds = YES;
     avatar.translatesAutoresizingMaskIntoConstraints = NO;
-    self.accountLabel = [self label:@"未登录" size:11.0 weight:UIFontWeightSemibold
+    self.accountLabel = [self label:NCLRT(@"ui.not.signed.in") size:11.0 weight:UIFontWeightSemibold
                               color:NCLRColor(0.82, 0.88, 0.94, 1.0)];
-    UILabel *accountDetail = [self label:@"Microsoft 账号" size:9.0 weight:UIFontWeightRegular
+    UILabel *accountDetail = [self label:NCLRT(@"ui.microsoft.account") size:9.0 weight:UIFontWeightRegular
                                     color:NCLRColor(0.45, 0.55, 0.63, 1.0)];
     [account addSubview:avatar];
     [account addSubview:self.accountLabel];
@@ -1916,7 +1917,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
 - (void)refreshAccount {
     NCLRAuth *auth = NCLRAuth.shared;
     BOOL premium = auth.developerPremium || auth.token.length > 0;
-    self.accountLabel.text = premium ? (auth.name ?: @"正版用户") : @"未登录";
+    self.accountLabel.text = premium ? (auth.name ?: NCLRT(@"ui.genuine.users")) : NCLRT(@"ui.not.signed.in");
 }
 @end
 

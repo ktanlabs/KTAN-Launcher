@@ -180,6 +180,7 @@ private final class AccountWardrobeModel: ObservableObject {
 }
 
 private struct AccountWardrobeView: View {
+    @ObservedObject private var language = NCLRLanguageModel.shared
     @ObservedObject var model: AccountWardrobeModel
     let palette: NCLRAccountPalette
     let send: (String, NSDictionary) -> Void
@@ -202,14 +203,14 @@ private struct AccountWardrobeView: View {
             if model.accounts.isEmpty {
                 if #available(iOS 17, *) {
                     ContentUnavailableView {
-                        Label("还没有账号", systemImage: "person.crop.square")
+                        Label(NCLRT("ui.do.not.have.an.account"), systemImage: "person.crop.square")
                     } actions: {
-                        loginMenu("添加第一个账号", identifier: "nclr.accounts.add.first")
+                        loginMenu(NCLRT("ui.add.the.first.account"), identifier: "nclr.accounts.add.first")
                     }
                 } else {
                     VStack(spacing: 12) {
-                        Text("还没有账号")
-                        loginMenu("添加第一个账号", identifier: "nclr.accounts.add.first")
+                        Text(NCLRT("ui.do.not.have.an.account"))
+                        loginMenu(NCLRT("ui.add.the.first.account"), identifier: "nclr.accounts.add.first")
                     }
                 }
             } else {
@@ -236,25 +237,25 @@ private struct AccountWardrobeView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { palette.canvas.ignoresSafeArea() }
-        .navigationTitle("角色管理")
+        .navigationTitle(NCLRT("ui.managing.roles"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigation) {
                 if model.showsReturnToLauncher {
-                    Button("返回") { send("returnToLauncher", [:]) }
+                    Button(NCLRT("ui.back.2")) { send("returnToLauncher", [:]) }
                 }
             }
             ToolbarItem(placement: .primaryAction) {
-                loginMenu("添加账号", identifier: "nclr.accounts.add")
+                loginMenu(NCLRT("ui.add.account"), identifier: "nclr.accounts.add")
             }
         }
     }
 
     private func loginMenu(_ title: String, identifier: String) -> some View {
         Menu {
-            loginMethod("Microsoft 正版", icon: "person.crop.circle.badge.checkmark", action: "microsoft")
-            loginMethod("第三方登录", icon: "network", action: "community")
-            loginMethod("离线登录", icon: "person.crop.square", action: "offline")
+            loginMethod(NCLRT("ui.genuine.microsoft.2"), icon: "person.crop.circle.badge.checkmark", action: "microsoft")
+            loginMethod(NCLRT("ui.the.third.party.signin"), icon: "network", action: "community")
+            loginMethod(NCLRT("ui.offline.login"), icon: "person.crop.square", action: "offline")
         } label: {
             Label(title, systemImage: "plus")
         }
@@ -295,7 +296,7 @@ private struct AccountWardrobeCard: View {
                             .frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())
                     }
-                    .accessibilityLabel("\(account.name)的账号设置")
+                    .accessibilityLabel(String(format: NCLRT("ui.account.settings.title"), String(describing: account.name)))
                     .accessibilityIdentifier("nclr.accounts.settings." + account.name)
                 }
         }
@@ -402,6 +403,7 @@ private final class AccountSheetModel: ObservableObject {
 }
 
 private struct AccountSheetView: View {
+    @ObservedObject private var language = NCLRLanguageModel.shared
     @ObservedObject var model: AccountSheetModel
     let palette: NCLRAccountPalette
     let send: (String, NSDictionary) -> Void
@@ -470,6 +472,7 @@ private struct LegacyAccountDestination: View {
 }
 
 private struct AccountSheetContent: View {
+    @ObservedObject private var language = NCLRLanguageModel.shared
     @ObservedObject var model: AccountSheetModel
     @State private var confirmingOfflineCreation = false
     let page: AccountSheetPage
@@ -482,34 +485,34 @@ private struct AccountSheetContent: View {
             switch page {
             case .settings:
                 appearanceForm
-                    .alert("移除账号？", isPresented: $model.confirmingRemoval) {
-                        Button("移除账号", role: .destructive) { send("removeConfirmed", [:]) }
-                        Button("取消", role: .cancel) {}
+                    .alert(NCLRT("ui.account.removal.section.2"), isPresented: $model.confirmingRemoval) {
+                        Button(NCLRT("ui.account.removal.section"), role: .destructive) { send("removeConfirmed", [:]) }
+                        Button(NCLRT("ui.cancel"), role: .cancel) {}
                     } message: {
                         Text(text("title"))
                     }
             case .offline:
                 appearanceForm
-                    .alert("离线账户仅供玩家游玩单人游戏。", isPresented: $confirmingOfflineCreation) {
-                        Button("取消", role: .cancel) {}
-                        Button("确认") { send("create", ["player": model.player]) }
+                    .alert(NCLRT("ui.offline.accounts.are.only.for"), isPresented: $confirmingOfflineCreation) {
+                        Button(NCLRT("ui.cancel"), role: .cancel) {}
+                        Button(NCLRT("ui.confirm")) { send("create", ["player": model.player]) }
                     }
             case .community:
                 accountForm {
                     feedback
                     Section {
-                        TextField("认证地址", text: $model.api,
-                                  prompt: Text("https://社区域名/api/yggdrasil").foregroundColor(palette.secondary))
+                        TextField(NCLRT("ui.verified.address"), text: $model.api,
+                                  prompt: Text(NCLRT("ui.https.region.name.api.yggdrasil")).foregroundColor(palette.secondary))
                             .keyboardType(.URL)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .listRowBackground(palette.surface)
-                        TextField("账号或邮箱", text: $model.user)
+                        TextField(NCLRT("ui.username.or.email"), text: $model.user)
                             .textContentType(.username)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .listRowBackground(palette.surface)
-                        SecureField("密码", text: $model.password)
+                        SecureField(NCLRT("ui.password"), text: $model.password)
                             .textContentType(.password)
                             .accessibilityIdentifier("nclr.account.community.password")
                             .listRowBackground(palette.surface)
@@ -518,7 +521,7 @@ private struct AccountSheetContent: View {
             case .microsoft, .required:
                 accountForm {
                     feedback
-                    Text(page == .required ? text("detail") : "使用拥有 Minecraft: Java Edition 的 Microsoft 账号继续。")
+                    Text(page == .required ? text("detail") : NCLRT("ui.continue.with.a.microsoft.account"))
                         .foregroundStyle(palette.foreground)
                         .listRowBackground(palette.surface)
                 }
@@ -545,7 +548,7 @@ private struct AccountSheetContent: View {
                         if #available(iOS 26, *) {
                             Button(role: .close) { send("close", [:]) }
                         } else {
-                            Button("关闭", role: .cancel) { send("close", [:]) }
+                            Button(NCLRT("ui.close"), role: .cancel) { send("close", [:]) }
                         }
                     }
                     .accessibilityIdentifier("nclr.account.sheet.close")
@@ -571,22 +574,22 @@ private struct AccountSheetContent: View {
     private var title: String {
         switch page {
         case .settings: return text("title")
-        case .offline: return "创建离线账号"
-        case .community: return "第三方登录"
-        case .microsoft: return "Microsoft 正版登录"
-        case .required: return "先登录正版账号"
-        case .roles: return "选择游戏角色"
+        case .offline: return NCLRT("ui.create.an.offline.account")
+        case .community: return NCLRT("ui.the.third.party.signin")
+        case .microsoft: return NCLRT("ui.microsoft.genuine.login")
+        case .required: return NCLRT("ui.log.in.to.your.official")
+        case .roles: return NCLRT("ui.select.game.character")
         }
     }
 
     private var confirmation: (title: String, action: () -> Void)? {
         switch page {
-        case .offline: return ("创建并使用", { confirmingOfflineCreation = true })
-        case .community: return ("登录并使用", {
+        case .offline: return (NCLRT("ui.create.and.use"), { confirmingOfflineCreation = true })
+        case .community: return (NCLRT("ui.sign.in.and.use"), {
             send("communityStart", ["api": model.api, "user": model.user, "password": model.password])
         })
-        case .microsoft: return ("继续登录", { send("microsoftStart", [:]) })
-        case .required: return ("去登录", { send("microsoftStart", [:]) })
+        case .microsoft: return (NCLRT("ui.continue.to.login"), { send("microsoftStart", [:]) })
+        case .required: return (NCLRT("ui.sign.in"), { send("microsoftStart", [:]) })
         case .settings, .roles: return nil
         }
     }
@@ -623,37 +626,37 @@ private struct AccountSheetContent: View {
     @ViewBuilder private var appearanceSections: some View {
         if page == .offline {
             Section {
-                TextField("玩家名", text: $model.player,
-                          prompt: Text("1–16 个字母、数字或下划线").foregroundColor(palette.secondary))
+                TextField(NCLRT("ui.player.name"), text: $model.player,
+                          prompt: Text(NCLRT("ui.1.16.letters.numbers.or")).foregroundColor(palette.secondary))
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .listRowBackground(palette.surface)
             }
         }
         if page == .offline || flag("editableSkin") {
-            Section("皮肤") {
-                texture("皮肤", value: text("skin"), pick: "pickSkin", clear: flag("hasSkin") ? "clearSkin" : nil)
+            Section(NCLRT("ui.skin")) {
+                texture(NCLRT("ui.skin"), value: text("skin"), pick: "pickSkin", clear: flag("hasSkin") ? "clearSkin" : nil)
                     .disabled(page == .settings && !flag("canEdit"))
-                Picker("手臂模型", selection: Binding(
+                Picker(NCLRT("ui.arm.model"), selection: Binding(
                     get: { flag("slim") },
                     set: { send("model", ["slim": $0]) }
                 )) {
-                    Text("经典").tag(false)
-                    Text("细手臂").tag(true)
+                    Text(NCLRT("ui.classic")).tag(false)
+                    Text(NCLRT("ui.slim.arms")).tag(true)
                 }
                 .disabled(!flag("canEditModel"))
                 .listRowBackground(palette.surface)
             }
         } else {
             Section {
-                Text("皮肤和披风由该社区认证服务管理。")
+                Text(NCLRT("ui.skins.and.capes.are.managed"))
                     .foregroundStyle(palette.secondary)
                     .listRowBackground(palette.surface)
             }
         }
         if page == .offline || flag("offline") {
-            Section(page == .offline ? "披风（可选）" : "披风") {
-                texture("披风", value: text("cape"), pick: "pickCape", clear: flag("hasCape") ? "clearCape" : nil)
+            Section(page == .offline ? NCLRT("ui.cape.optional") : NCLRT("ui.cape")) {
+                texture(NCLRT("ui.cape"), value: text("cape"), pick: "pickCape", clear: flag("hasCape") ? "clearCape" : nil)
                     .disabled(page == .settings && !flag("canEdit"))
             }
         }
@@ -661,12 +664,12 @@ private struct AccountSheetContent: View {
             Section {
                 if !flag("offline") {
                     Button { send("relogin", [:]) } label: {
-                        Label("重新登录", systemImage: "arrow.clockwise")
+                        Label(NCLRT("ui.sign.in.again"), systemImage: "arrow.clockwise")
                     }
                     .listRowBackground(palette.surface)
                 }
                 Button(role: .destructive) { model.confirmingRemoval = true } label: {
-                    Label("移除账号", systemImage: "trash").foregroundStyle(.red)
+                    Label(NCLRT("ui.account.removal.section"), systemImage: "trash").foregroundStyle(.red)
                 }
                 .listRowBackground(palette.surface)
             } header: {
@@ -679,17 +682,17 @@ private struct AccountSheetContent: View {
         Button { send(pick, [:]) } label: {
             Label {
                 VStack(alignment: .leading) {
-                    Text("选择 PNG")
+                    Text(NCLRT("ui.select.png"))
                     Text(value).font(.caption).foregroundStyle(palette.secondary)
                 }
             } icon: {
                 Image(systemName: "photo")
             }
         }
-        .accessibilityLabel("选择\(name) PNG，当前：\(value)")
+        .accessibilityLabel(String(format: NCLRT("ui.account.choose.png"), String(describing: name), String(describing: value)))
         .listRowBackground(palette.surface)
         if let clear {
-            Button("清除\(name)", role: .destructive) { send(clear, [:]) }
+            Button(String(format: NCLRT("ui.account.clear.value"), String(describing: name)), role: .destructive) { send(clear, [:]) }
                 .listRowBackground(palette.surface)
         }
     }

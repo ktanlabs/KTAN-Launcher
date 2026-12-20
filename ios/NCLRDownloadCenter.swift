@@ -11,9 +11,9 @@ private enum NCLRResourceKind: Int, CaseIterable, Codable, Hashable, Identifiabl
     var id: Int { rawValue }
     var title: String {
         switch self {
-        case .mods: "模组"
-        case .shaders: "光影"
-        case .resourcePacks: "资源包"
+        case .mods: NCLRT("ui.mods")
+        case .shaders: NCLRT("ui.shaders")
+        case .resourcePacks: NCLRT("ui.resource.packs")
         }
     }
     var source: NCLRResourceSource { self == .mods ? .community : .modrinth }
@@ -106,10 +106,10 @@ private enum NCLRResourceSort: String, CaseIterable, Codable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .downloads: "下载量"
-        case .popular: "热门"
-        case .updated: "最近更新"
-        case .newest: "最新发布"
+        case .downloads: NCLRT("ui.downloads.2")
+        case .popular: NCLRT("ui.popular")
+        case .updated: NCLRT("ui.recently.updated")
+        case .newest: NCLRT("ui.newest")
         }
     }
 }
@@ -123,11 +123,11 @@ private enum NCLRAPIError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidURL: "资源来源返回了无效地址。"
-        case .invalidResponse: "资源来源返回了无法读取的数据。"
-        case let .http(code, message): message ?? "网络请求失败（HTTP \(code)）。"
-        case .missingFileHash: "来源没有提供可用的文件校验值。"
-        case .invalidProjectType: "Modrinth 返回的项目类型与当前分类不符。"
+        case .invalidURL: NCLRT("ui.the.resource.source.returned.an")
+        case .invalidResponse: NCLRT("ui.the.resource.source.returned.unreadable")
+        case let .http(code, message): message ?? String(format: NCLRT("ui.download.network.error.code"), String(describing: code))
+        case .missingFileHash: NCLRT("ui.the.source.does.not.provide")
+        case .invalidProjectType: NCLRT("ui.the.item.type.returned.by")
         }
     }
 }
@@ -165,7 +165,7 @@ private enum NCLRHTTPClient {
 
     static let userAgent: String = {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
-        return "NCLR/\(version) (https://nclauncher.top; iOS native)"
+        return "KTAN Launcher/\(version) (https://nclauncher.top; iOS native)"
     }()
 
     private static func requestJSON(_ request: URLRequest,
@@ -422,7 +422,7 @@ private final class NCLRCommunityProvider: NCLRResourceProvider {
         return NCLRResourceDetails(resource: detailsResource,
             description: NCLRResourceParsing.string(project["description"]) ?? detailsResource.summary,
             license: license, gallery: screenshots, versions: versions,
-            dependencies: dependencies, sourceName: "NCLR 模组社区")
+            dependencies: dependencies, sourceName: NCLRT("ui.ktan.launcher.module.community"))
     }
 
     private func versions(for slug: String) async throws -> [NCLRResourceVersion] {
@@ -580,13 +580,13 @@ private enum NCLRDownloadState: String, Codable, CaseIterable, Hashable {
 
     var title: String {
         switch self {
-        case .queued: "等待中"
-        case .downloading: "下载中"
-        case .verifying: "校验中"
-        case .installing: "安装中"
-        case .completed: "已完成"
-        case .failed: "失败"
-        case .cancelled: "已取消"
+        case .queued: NCLRT("ui.waiting")
+        case .downloading: NCLRT("ui.downloading")
+        case .verifying: NCLRT("ui.verifying")
+        case .installing: NCLRT("ui.installing")
+        case .completed: NCLRT("ui.completed")
+        case .failed: NCLRT("ui.failed")
+        case .cancelled: NCLRT("ui.cancelled")
         }
     }
     var isTerminal: Bool { self == .completed || self == .failed || self == .cancelled }
@@ -787,7 +787,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
                         recovery.append(id)
                     } else {
                         job.state = .failed
-                        job.error = "下载任务已中断，可重试继续下载。"
+                        job.error = NCLRT("ui.the.download.task.has.been")
                         self.jobs[id] = job
                     }
                 case .verifying, .installing:
@@ -1024,7 +1024,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         do {
             if let response = downloadTask.response as? HTTPURLResponse,
                !(200..<300).contains(response.statusCode) {
-                throw NCLRAPIError.http(response.statusCode, "资源服务器返回了无法安装的文件响应。")
+                throw NCLRAPIError.http(response.statusCode, NCLRT("ui.the.resource.server.returned.a"))
             }
             try fileManager.createDirectory(at: stageURL.deletingLastPathComponent(),
                                              withIntermediateDirectories: true)
@@ -1099,7 +1099,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
             return
         }
         guard fileManager.fileExists(atPath: job.stagePath) else {
-            fail(id, error: "App 重启时发现下载已完成，但暂存文件缺失；可重试该任务。")
+            fail(id, error: NCLRT("ui.when.the.app.was.restarted"))
             return
         }
         mutate(id) { $0.state = .verifying; $0.error = nil }
@@ -1130,7 +1130,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
             let actualSize = (attributes[.size] as? NSNumber)?.int64Value ?? -1
             guard actualSize > 0, actualSize <= (1 << 30),
                   job.fileSize <= 0 || actualSize == job.fileSize else {
-                throw NCLRAPIError.http(422, "下载文件大小与来源记录不一致。")
+                throw NCLRAPIError.http(422, NCLRT("ui.the.size.of.the.downloaded"))
             }
             mutate(id) { $0.state = .verifying; $0.bytesReceived = actualSize; $0.totalBytes = actualSize }
 
@@ -1139,14 +1139,14 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
             } else {
                 let digest = try NCLRFileHash.digest(file: stage, algorithm: job.hashAlgorithm)
                 guard digest.caseInsensitiveCompare(job.expectedHash) == .orderedSame else {
-                    throw NCLRAPIError.http(422, "文件校验失败，已拒绝安装。")
+                    throw NCLRAPIError.http(422, NCLRT("ui.file.verification.failed.installation.reje"))
                 }
                 guard job.fileName.lowercased().hasSuffix(".zip") else {
-                    throw NCLRAPIError.http(415, "Modrinth 光影和资源包必须提供 ZIP 文件。")
+                    throw NCLRAPIError.http(415, NCLRT("ui.modrinth.shaders.and.resource.packs"))
                 }
                 var archiveError: NSString?
                 guard NCLRCommunityValidateResourceArchive(stage.path, &archiveError) else {
-                    throw NCLRAPIError.http(422, archiveError as String? ?? "压缩包安全检查失败。")
+                    throw NCLRAPIError.http(422, archiveError as String? ?? NCLRT("ui.package.security.check.failed"))
                 }
                 mutate(id) { $0.state = .installing }
                 try installModrinth(job, stage: stage)
@@ -1197,7 +1197,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         if let type = try? fileManager.attributesOfItem(atPath: directory.path)[.type] as? FileAttributeType,
            type != .typeDirectory {
-            throw NCLRAPIError.http(409, "资源安装目录不是普通文件夹。")
+            throw NCLRAPIError.http(409, NCLRT("ui.the.resource.installation.directory.is"))
         }
 
         let existing = NCLRInstalledCatalog.get(source: .modrinth, projectID: job.projectID)
@@ -1211,7 +1211,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
                 try ensureRegularFile(candidate)
                 let oldHash = try NCLRFileHash.digest(file: candidate, algorithm: existing.hashAlgorithm)
                 guard oldHash.caseInsensitiveCompare(existing.hash) == .orderedSame else {
-                    throw NCLRAPIError.http(409, "本地资源已被修改，已保留原文件。")
+                    throw NCLRAPIError.http(409, NCLRT("ui.the.local.resource.has.been"))
                 }
                 targetName = existing.fileName
                 previousURL = candidate
@@ -1234,7 +1234,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         let copiedHash = try NCLRFileHash.digest(file: stagingCopy, algorithm: job.hashAlgorithm)
         guard copiedHash.caseInsensitiveCompare(job.expectedHash) == .orderedSame else {
             try? fileManager.removeItem(at: stagingCopy)
-            throw NCLRAPIError.http(422, "暂存文件复制后校验失败。")
+            throw NCLRAPIError.http(422, NCLRT("ui.verification.failed.after.copying.the"))
         }
 
         var oldMoved = false
@@ -1244,7 +1244,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
                 try fileManager.moveItem(at: previousURL, to: backup)
                 oldMoved = true
             } else if fileManager.fileExists(atPath: target.path) {
-                throw NCLRAPIError.http(409, "目标文件已存在，未覆盖本地资源。")
+                throw NCLRAPIError.http(409, NCLRT("ui.the.target.file.already.exists"))
             }
             try fileManager.moveItem(at: stagingCopy, to: target)
             newFilePromoted = true
@@ -1260,18 +1260,18 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
             var recoveryNote: String?
             if newFilePromoted {
                 do { try fileManager.removeItem(at: target) }
-                catch { recoveryNote = "无法移除本次安装的文件：\(error.localizedDescription)" }
+                catch { recoveryNote = String(format: NCLRT("ui.download.remove.files.error"), String(describing: error.localizedDescription)) }
             }
             if oldMoved {
                 do { try fileManager.moveItem(at: backup, to: target) }
                 catch {
-                    recoveryNote = "旧资源仍保存在\(backup.lastPathComponent)：\(error.localizedDescription)"
+                    recoveryNote = String(format: NCLRT("ui.download.backup.error"), String(describing: backup.lastPathComponent), String(describing: error.localizedDescription))
                 }
             }
             try? fileManager.removeItem(at: stagingCopy)
             if let recoveryNote {
                 throw NSError(domain: "NCLRDownloadCenter", code: 1, userInfo: [
-                    NSLocalizedDescriptionKey: "安装失败：\(error.localizedDescription)\n\(recoveryNote)"
+                    NSLocalizedDescriptionKey: String(format: NCLRT("ui.download.install.failed.details"), String(describing: error.localizedDescription), String(describing: recoveryNote))
                 ])
             }
             throw error
@@ -1305,7 +1305,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
     private func ensureRegularFile(_ url: URL) throws {
         let attributes = try fileManager.attributesOfItem(atPath: url.path)
         guard attributes[.type] as? FileAttributeType == .typeRegular else {
-            throw NCLRAPIError.http(409, "资源路径不是普通文件。")
+            throw NCLRAPIError.http(409, NCLRT("ui.the.resource.path.is.not"))
         }
     }
 }
@@ -1694,9 +1694,9 @@ private final class NCLRDownloadCenterModel: ObservableObject {
     func installedSummary(for resource: NCLRResource) -> String? {
         guard let association = association(for: resource) else { return nil }
         if let update = updateVersions[association.id] {
-            return "可更新至 \(update.version)"
+            return String(format: NCLRT("ui.download.update.available.version"), String(describing: update.version))
         }
-        return "已安装 \(association.version)"
+        return String(format: NCLRT("ui.download.installed.version"), String(describing: association.version))
     }
 
     func refreshAssociations() { associationRevision += 1 }
@@ -1710,12 +1710,12 @@ private final class NCLRDownloadCenterModel: ObservableObject {
         do {
             guard version.available else { throw NCLRAPIError.missingFileHash }
             guard version.fileSize > 0, version.fileSize <= 1 << 30 else {
-                throw NCLRAPIError.http(413, "文件超过此设备的安全下载大小限制。")
+                throw NCLRAPIError.http(413, NCLRT("ui.the.file.exceeds.this.device"))
             }
             let homeURL = URL(fileURLWithPath: gameHome, isDirectory: true)
             if let capacity = try? homeURL.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage,
                capacity > 0, capacity < version.fileSize + 16 * 1024 * 1024 {
-                throw NCLRAPIError.http(507, "设备可用空间不足。")
+                throw NCLRAPIError.http(507, NCLRT("ui.insufficient.available.space.on.the"))
             }
             let hash: String
             let algorithm: String
@@ -1742,7 +1742,7 @@ private final class NCLRDownloadCenterModel: ObservableObject {
                 return
             }
             if let existing = association(for: resource), existing.versionID == version.id {
-                presentationError = "此版本已由下载中心安装。"
+                presentationError = NCLRT("ui.this.version.has.been.installed")
                 return
             }
 
@@ -1768,15 +1768,15 @@ private final class NCLRDownloadCenterModel: ObservableObject {
                   (release["sha256"] as? String)?.lowercased() == hash,
                   (release["size"] as? NSNumber)?.int64Value == version.fileSize,
                   let internalID = signed["internalId"] as? String else {
-                throw NCLRAPIError.http(409, "此版本尚未出现在已验证签名目录中，已拒绝安装。")
+                throw NCLRAPIError.http(409, NCLRT("ui.this.version.does.not.appear"))
             }
             let current = signed["installed"] as? String
             let association = association(for: resource)
             if current != nil && association == nil {
-                throw NCLRAPIError.http(409, "检测到同 ID 的本地模组；下载中心不会自动关联或替换手动导入的文件。")
+                throw NCLRAPIError.http(409, NCLRT("ui.a.local.module.with.the"))
             }
             if let association, association.version != current {
-                throw NCLRAPIError.http(409, "本地模组版本已变化，请刷新后重新选择。")
+                throw NCLRAPIError.http(409, NCLRT("ui.the.local.module.version.has"))
             }
             let selection = NCLRCommunitySelection(projectID: resource.id,
                 version: version.version, sha256: hash, installedVersion: current)
@@ -1787,12 +1787,12 @@ private final class NCLRDownloadCenterModel: ObservableObject {
             guard let urls = plan["urls"] as? [String], let first = urls.first,
                   let url = URL(string: first), url.scheme == "https", url.host == "nclauncher.top",
                   (plan["size"] as? NSNumber)?.int64Value == version.fileSize else {
-                throw NCLRAPIError.http(422, "签名目录中的下载信息与版本详情不一致。")
+                throw NCLRAPIError.http(422, NCLRT("ui.the.download.information.in.the"))
             }
             let safeID = internalID.lowercased()
             guard safeID.count <= 64,
                   safeID.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_") }) else {
-                throw NCLRAPIError.http(422, "签名目录中的模组 ID 无效。")
+                throw NCLRAPIError.http(422, NCLRT("ui.the.mod.id.in.the"))
             }
             return NCLRDownloadJob(
                 id: id, source: .community, kind: .mods, projectID: resource.id,
@@ -1830,7 +1830,7 @@ private final class NCLRDownloadCenterModel: ObservableObject {
     func checkUpdates() async {
         guard !isCheckingUpdates else { return }
         isCheckingUpdates = true
-        updateCheckMessage = "正在检查更新…"
+        updateCheckMessage = NCLRT("ui.checking.for.updates")
         updateVersions.removeAll()
         defer {
             isCheckingUpdates = false
@@ -1865,7 +1865,7 @@ private final class NCLRDownloadCenterModel: ObservableObject {
                     try? NCLRInstalledCatalog.put(updated)
                 }
             } catch {
-                updateCheckMessage = "社区更新检查失败：\(error.localizedDescription)"
+                updateCheckMessage = String(format: NCLRT("ui.download.community.check.failed"), String(describing: error.localizedDescription))
             }
         }
 
@@ -1905,9 +1905,9 @@ private final class NCLRDownloadCenterModel: ObservableObject {
             }
         }
         if updateVersions.isEmpty {
-            updateCheckMessage = "已检查 \(associations.count) 项资源，没有可用更新。"
+            updateCheckMessage = String(format: NCLRT("ui.download.checked.no.update"), String(describing: associations.count))
         } else {
-            updateCheckMessage = "发现 \(updateVersions.count) 项资源更新。"
+            updateCheckMessage = String(format: NCLRT("ui.download.found.updates"), String(describing: updateVersions.count))
         }
         refreshAssociations()
     }
@@ -1973,6 +1973,7 @@ final class NCLRDownloadCenterController: UIViewController {
 }
 
 private struct NCLRDownloadCenterView: View {
+    @ObservedObject private var language = NCLRLanguageModel.shared
     @ObservedObject var model: NCLRDownloadCenterModel
     let palette: NCLRAccountPalette
     @ObservedObject private var taskStore = NCLRDownloadTaskStore.shared
@@ -1986,9 +1987,9 @@ private struct NCLRDownloadCenterView: View {
         }
         .alert(isPresented: Binding(get: { model.presentationError != nil },
                                     set: { if !$0 { model.presentationError = nil } })) {
-            Alert(title: Text("无法安装"),
-                  message: Text(model.presentationError ?? "请稍后重试。"),
-                  dismissButton: .default(Text("好")))
+            Alert(title: Text(NCLRT("ui.cannot.install")),
+                  message: Text(model.presentationError ?? NCLRT("ui.please.try.again.later")),
+                  dismissButton: .default(Text(NCLRT("ui.ok"))))
         }
         .onAppear {
             model.activate()
@@ -2036,14 +2037,14 @@ private struct NCLRDownloadCenterView: View {
     private var resourceBrowser: some View {
         resourceList
         .background { palette.canvas.ignoresSafeArea() }
-        .navigationTitle("下载")
+        .navigationTitle(NCLRT("ui.download"))
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: Binding(get: { model.searchText }, set: model.searchTextChanged),
                     placement: searchPlacement,
-                    prompt: "搜索名称、作者或标签")
+                    prompt: NCLRT("ui.search.by.name.author.or"))
         .toolbar {
             let title = ToolbarItem(placement: .navigationBarLeading) {
-                Text("下载")
+                Text(NCLRT("ui.download"))
                     .font(.headline)
                     .accessibilityAddTraits(.isHeader)
             }
@@ -2053,7 +2054,7 @@ private struct NCLRDownloadCenterView: View {
                 title
             }
             ToolbarItem(placement: .principal) {
-                Picker("资源类型", selection: Binding(get: { model.kind }, set: model.selectKind)) {
+                Picker(NCLRT("ui.resource.type"), selection: Binding(get: { model.kind }, set: model.selectKind)) {
                     ForEach(NCLRResourceKind.allCases) { kind in
                         Text(kind.title).tag(kind)
                     }
@@ -2065,7 +2066,7 @@ private struct NCLRDownloadCenterView: View {
                 NavigationLink(destination: NCLRDownloadTasksView(model: model, palette: palette)) {
                     Image(systemName: "arrow.down.to.line.compact")
                 }
-                .accessibilityLabel("下载任务")
+                .accessibilityLabel(NCLRT("ui.downloads"))
                 .tint(palette.foreground)
                 .overlay(alignment: .topTrailing) {
                     if taskStore.jobs.contains(where: { !$0.state.isTerminal }) {
@@ -2092,8 +2093,8 @@ private struct NCLRDownloadCenterView: View {
         let hasFilters = model.categoryID != nil || model.gameVersionFilter != nil || model.sort != .downloads
 
         return Menu {
-            Picker("分类", selection: Binding(get: { model.categoryID }, set: model.selectFilter)) {
-                Text("全部分类").tag(nil as String?)
+            Picker(NCLRT("ui.category"), selection: Binding(get: { model.categoryID }, set: model.selectFilter)) {
+                Text(NCLRT("ui.all.categories")).tag(nil as String?)
                 if let category = model.categoryID, selectedCategory == nil {
                     Text(category).tag(Optional(category))
                 }
@@ -2101,8 +2102,8 @@ private struct NCLRDownloadCenterView: View {
                     Text(filter.name).tag(Optional(filter.id))
                 }
             }
-            Picker("游戏版本", selection: Binding(get: { model.gameVersionFilter }, set: model.selectGameVersion)) {
-                Text("全部版本").tag(nil as String?)
+            Picker(NCLRT("ui.game.version"), selection: Binding(get: { model.gameVersionFilter }, set: model.selectGameVersion)) {
+                Text(NCLRT("ui.all.versions")).tag(nil as String?)
                 if let version = model.gameVersionFilter, !versions.contains(version) {
                     Text(version).tag(Optional(version))
                 }
@@ -2110,20 +2111,20 @@ private struct NCLRDownloadCenterView: View {
                     Text(version).tag(Optional(version))
                 }
             }
-            Picker("排序", selection: Binding(get: { model.sort }, set: model.selectSort)) {
+            Picker(NCLRT("ui.sort"), selection: Binding(get: { model.sort }, set: model.selectSort)) {
                 ForEach(model.availableSorts) { sort in
                     Text(sort.title).tag(sort)
                 }
             }
         } label: {
-            Label("筛选与排序", systemImage: "line.3.horizontal.decrease.circle")
+            Label(NCLRT("ui.filter.sort"), systemImage: "line.3.horizontal.decrease.circle")
                 .labelStyle(.iconOnly)
         }
         .pickerStyle(.menu)
         .tint(hasFilters ? palette.accent : palette.foreground)
         .accessibilityValue([
-            selectedCategory ?? model.categoryID ?? "全部分类",
-            model.gameVersionFilter ?? "全部版本",
+            selectedCategory ?? model.categoryID ?? NCLRT("ui.all.categories"),
+            model.gameVersionFilter ?? NCLRT("ui.all.versions"),
             model.sort.title,
         ].joined(separator: "，"))
     }
@@ -2133,21 +2134,21 @@ private struct NCLRDownloadCenterView: View {
         return List {
             Section {
                 if model.isLoading && model.items.isEmpty {
-                    HStack { Spacer(); ProgressView("正在加载资源…"); Spacer() }
+                    HStack { Spacer(); ProgressView(NCLRT("ui.loading.resources")); Spacer() }
                         .listRowSeparator(.hidden)
                         .listRowBackground(palette.surface)
                 }
                 if let error = model.errorMessage, model.items.isEmpty {
                     VStack(spacing: 12) {
                         Text(error).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                        Button("重试") { model.retrySearch() }.buttonStyle(.borderedProminent)
+                        Button(NCLRT("ui.retry")) { model.retrySearch() }.buttonStyle(.borderedProminent)
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 30)
                     .listRowSeparator(.hidden)
                     .listRowBackground(palette.surface)
                 }
                 if !model.isLoading && model.items.isEmpty && model.errorMessage == nil {
-                    Text("没有找到资源。")
+                    Text(NCLRT("ui.no.resource.found"))
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.vertical, 28)
@@ -2170,7 +2171,7 @@ private struct NCLRDownloadCenterView: View {
                     HStack {
                         Text(error).font(.footnote).foregroundStyle(.secondary)
                         Spacer()
-                        Button("重试") { model.retrySearch() }
+                        Button(NCLRT("ui.retry")) { model.retrySearch() }
                     }
                     .listRowBackground(palette.surface)
                 }
@@ -2179,7 +2180,7 @@ private struct NCLRDownloadCenterView: View {
                         .listRowBackground(palette.surface)
                 }
                 if !model.hasMore && !model.items.isEmpty {
-                    Text("已显示全部结果")
+                    Text(NCLRT("ui.all.results.displayed"))
                         .font(.footnote).foregroundStyle(.tertiary)
                         .frame(maxWidth: .infinity).padding(.vertical, 8)
                         .listRowSeparator(.hidden)
@@ -2230,7 +2231,7 @@ private struct NCLRResourceRow: View {
             }
             .buttonStyle(.borderless)
             .tint(palette.foreground)
-            .accessibilityLabel("选择版本并安装 \(resource.name)")
+            .accessibilityLabel(String(format: NCLRT("ui.download.choose.version.install"), String(describing: resource.name)))
         }
     }
 
@@ -2253,13 +2254,13 @@ private struct NCLRResourceRow: View {
         }
         if let downloads = resource.downloads {
             Label(downloadCount(downloads), systemImage: "arrow.down")
-                .accessibilityLabel("下载 \(downloadCount(downloads)) 次")
+                .accessibilityLabel(String(format: NCLRT("ui.download.count.action"), String(describing: downloadCount(downloads))))
                 .fixedSize(horizontal: true, vertical: false)
         }
         if let installedText {
             Text(installedText)
                 .fontWeight(.semibold)
-                .foregroundStyle(installedText.hasPrefix("可更新") ? .orange : palette.accent)
+                .foregroundStyle(installedText.hasPrefix(NCLRT("ui.update.available")) ? .orange : palette.accent)
                 .layoutPriority(1)
         }
     }
@@ -2307,7 +2308,7 @@ private struct NCLRDownloadTasksView: View {
                     Task { await model.checkUpdates() }
                 } label: {
                     HStack {
-                        Label("检查已安装资源更新", systemImage: "arrow.clockwise")
+                        Label(NCLRT("ui.check.for.updates.to.installed"), systemImage: "arrow.clockwise")
                         Spacer()
                         if model.isCheckingUpdates { ProgressView() }
                     }
@@ -2321,7 +2322,7 @@ private struct NCLRDownloadTasksView: View {
             }
 
             if taskStore.jobs.isEmpty {
-                Text("没有下载任务。")
+                Text(NCLRT("ui.no.download.tasks"))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.vertical, 30)
@@ -2336,7 +2337,7 @@ private struct NCLRDownloadTasksView: View {
                         Spacer(minLength: 8)
                         Text(job.state.title).font(.caption).foregroundStyle(.secondary)
                     }
-                    Text("\(job.version) · \(job.source == .community ? "NCLR 社区" : "Modrinth")")
+                    Text("\(job.version) · \(job.source == .community ? NCLRT("ui.community") : "Modrinth")")
                         .font(.subheadline).foregroundStyle(.secondary)
                     if job.state == .downloading {
                         ProgressView(value: job.progress)
@@ -2352,13 +2353,13 @@ private struct NCLRDownloadTasksView: View {
                     HStack {
                         Spacer()
                         if job.state == .downloading || job.state == .queued {
-                            Button("取消", role: .destructive) { taskStore.cancel(job) }
+                            Button(NCLRT("ui.cancel"), role: .destructive) { taskStore.cancel(job) }
                                 .buttonStyle(.bordered)
                         } else if job.state == .failed || job.state == .cancelled {
-                            Button("重试") { taskStore.retry(job) }.buttonStyle(.borderedProminent)
+                            Button(NCLRT("ui.retry")) { taskStore.retry(job) }.buttonStyle(.borderedProminent)
                         }
                         if job.state.isTerminal {
-                            Button("移除") { taskStore.remove(job) }.buttonStyle(.bordered)
+                            Button(NCLRT("ui.remove")) { taskStore.remove(job) }.buttonStyle(.bordered)
                         }
                     }
                 }
@@ -2369,7 +2370,7 @@ private struct NCLRDownloadTasksView: View {
         .listStyle(.insetGrouped)
         .nclrLauncherScrollBackground()
         .background { palette.canvas.ignoresSafeArea() }
-        .navigationTitle("下载任务")
+        .navigationTitle(NCLRT("ui.downloads"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -2386,13 +2387,13 @@ private struct NCLRResourceDetailView: View {
             if let details = model.detail(for: resource) {
                 detailContent(details)
             } else if model.detailLoading.contains(resource.id) {
-                ProgressView("正在加载详情…")
+                ProgressView(NCLRT("ui.loading.details"))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 VStack(spacing: 12) {
-                    Text(model.detailError(for: resource) ?? "无法加载资源详情。")
+                    Text(model.detailError(for: resource) ?? NCLRT("ui.unable.to.load.resource.details"))
                         .foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    Button("重试") { Task { await model.loadDetails(for: resource, retry: true) } }
+                    Button(NCLRT("ui.retry")) { Task { await model.loadDetails(for: resource, retry: true) } }
                         .buttonStyle(.borderedProminent)
                 }
                 .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -2406,19 +2407,19 @@ private struct NCLRResourceDetailView: View {
                 NavigationLink(destination: NCLRDownloadTasksView(model: model, palette: palette)) {
                     Image(systemName: "arrow.down.to.line.compact")
                 }
-                .accessibilityLabel("下载任务")
+                .accessibilityLabel(NCLRT("ui.downloads"))
                 .tint(palette.foreground)
             }
         }
         .task { await model.loadDetails(for: resource) }
-        .confirmationDialog("确认下载并安装？", isPresented: $showingConfirmation,
+        .confirmationDialog(NCLRT("ui.confirm.download.and.installation"), isPresented: $showingConfirmation,
                             titleVisibility: .visible) {
             if let version = confirmationVersion {
-                Button(resource.kind == .mods ? "确认安装" : "下载并安装") {
+                Button(resource.kind == .mods ? NCLRT("ui.confirm.install") : NCLRT("ui.download.and.install")) {
                     model.startInstall(version, for: resource)
                 }
             }
-            Button("取消", role: .cancel) { confirmationVersion = nil }
+            Button(NCLRT("ui.cancel"), role: .cancel) { confirmationVersion = nil }
         } message: {
             if let version = confirmationVersion {
                 Text(confirmationText(version))
@@ -2439,7 +2440,7 @@ private struct NCLRResourceDetailView: View {
                             Text(author).font(.subheadline).foregroundStyle(.secondary)
                         }
                         if let downloads = details.resource.downloads {
-                            Label("\(downloadCount(downloads)) 次下载", systemImage: "arrow.down")
+                            Label(String(format: NCLRT("ui.download.count.badge"), String(describing: downloadCount(downloads))), systemImage: "arrow.down")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
@@ -2467,28 +2468,28 @@ private struct NCLRResourceDetailView: View {
                             }
                         }
                     }
-                    .accessibilityLabel("项目截图")
+                    .accessibilityLabel(NCLRT("ui.screenshots"))
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
                     if let category = details.resource.categoryName {
-                        NCLRMetadataLine(title: "分类", value: category)
+                        NCLRMetadataLine(title: NCLRT("ui.category"), value: category)
                     }
                     if let license = details.license, !license.isEmpty {
-                        NCLRMetadataLine(title: "许可证", value: license)
+                        NCLRMetadataLine(title: NCLRT("ui.license"), value: license)
                     }
                     if let updated = details.resource.updatedAt {
-                        NCLRMetadataLine(title: "最近更新", value: localizedDate(updated))
+                        NCLRMetadataLine(title: NCLRT("ui.recently.updated"), value: localizedDate(updated))
                     }
                     if !details.resource.gameVersions.isEmpty {
-                        NCLRMetadataLine(title: "游戏版本", value: details.resource.gameVersions.joined(separator: ", "))
+                        NCLRMetadataLine(title: NCLRT("ui.game.version"), value: details.resource.gameVersions.joined(separator: ", "))
                     }
                     if !details.dependencies.isEmpty {
-                        NCLRMetadataLine(title: "依赖", value: details.dependencies.joined(separator: ", "))
+                        NCLRMetadataLine(title: NCLRT("ui.dependencies"), value: details.dependencies.joined(separator: ", "))
                     }
                     if let projectURL = details.resource.projectURL {
                         Link(destination: projectURL) {
-                            Label("原项目页面", systemImage: "arrow.up.right.square")
+                            Label(NCLRT("ui.original.project.page"), systemImage: "arrow.up.right.square")
                         }
                         .padding(.top, 2)
                     }
@@ -2496,15 +2497,15 @@ private struct NCLRResourceDetailView: View {
 
                 if !details.description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("项目介绍").font(.headline)
+                        Text(NCLRT("ui.description")).font(.headline)
                         NCLRMarkdownText(details.description)
                     }
                 }
 
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("版本").font(.headline)
+                    Text(NCLRT("ui.versions")).font(.headline)
                     if details.versions.isEmpty {
-                        Text("当前来源没有可用版本。").foregroundStyle(.secondary)
+                        Text(NCLRT("ui.no.versions.are.available.for")).foregroundStyle(.secondary)
                     }
                     ForEach(details.versions) { version in
                         versionRow(version)
@@ -2526,13 +2527,13 @@ private struct NCLRResourceDetailView: View {
                     Text(version.version).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 8)
-                Button("安装") {
+                Button(NCLRT("ui.install")) {
                     confirmationVersion = version
                     showingConfirmation = true
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(!version.available)
-                .accessibilityLabel("安装版本 \(version.version)")
+                .accessibilityLabel(String(format: NCLRT("ui.download.install.version"), String(describing: version.version)))
             }
             HStack(spacing: 10) {
                 if version.fileSize > 0 { Text(byteCount(version.fileSize)) }
@@ -2548,11 +2549,11 @@ private struct NCLRResourceDetailView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             if !version.gameVersions.isEmpty {
-                Text("游戏版本：\(version.gameVersions.joined(separator: ", "))")
+                Text(String(format: NCLRT("ui.download.game.versions"), String(describing: version.gameVersions.joined(separator: ", "))))
                     .font(.caption).foregroundStyle(.secondary)
             }
             if !version.dependencies.isEmpty {
-                Text("依赖：\(version.dependencies.joined(separator: ", "))")
+                Text(String(format: NCLRT("ui.download.dependencies"), String(describing: version.dependencies.joined(separator: ", "))))
                     .font(.caption).foregroundStyle(.secondary)
             }
             if let changelog = version.changelog, !changelog.isEmpty {
@@ -2569,15 +2570,16 @@ private struct NCLRResourceDetailView: View {
         if resource.kind != .mods {
             lines.append(compatibilityDescription(version, currentGame: model.gameVersion))
         }
-        if !version.dependencies.isEmpty { lines.append("依赖：\(version.dependencies.joined(separator: ", "))") }
+        if !version.dependencies.isEmpty { lines.append(String(format: NCLRT("ui.download.dependencies"), String(describing: version.dependencies.joined(separator: ", ")))) }
         if resource.kind == .mods, let installed = model.association(for: resource) {
-            lines.append("将由现有安装器更新 \(installed.version)，并在写入前重新检查签名和撤销状态。")
+            lines.append(String(format: NCLRT("ui.download.existing.installer.update"), String(describing: installed.version)))
         }
         return lines.joined(separator: "\n")
     }
 }
 
 private struct NCLRVersionPickerView: View {
+    @ObservedObject private var language = NCLRLanguageModel.shared
     let resource: NCLRResource
     @ObservedObject var model: NCLRDownloadCenterModel
     let palette: NCLRAccountPalette
@@ -2595,38 +2597,38 @@ private struct NCLRVersionPickerView: View {
                         .listStyle(.plain)
                         .nclrLauncherScrollBackground()
                 } else if model.detailLoading.contains(resource.id) {
-                    ProgressView("正在读取版本…")
+                    ProgressView(NCLRT("ui.reading.version"))
                 } else {
                     VStack(spacing: 12) {
-                        Text(model.detailError(for: resource) ?? "无法读取版本列表。")
+                        Text(model.detailError(for: resource) ?? NCLRT("ui.unable.to.read.the.version"))
                             .foregroundStyle(.secondary)
-                        Button("重试") { Task { await model.loadDetails(for: resource, retry: true) } }
+                        Button(NCLRT("ui.retry")) { Task { await model.loadDetails(for: resource, retry: true) } }
                     }
                     .padding()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background { palette.canvas.ignoresSafeArea() }
-            .navigationTitle("选择版本")
+            .navigationTitle(NCLRT("ui.choose.version"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
-                    Button("关闭") { dismiss() }
+                    Button(NCLRT("ui.close")) { dismiss() }
                         .tint(palette.foreground)
                 }
             }
         }
         .navigationViewStyle(StackNavigationViewStyle())
         .task { await model.loadDetails(for: resource) }
-        .confirmationDialog("确认下载并安装？", isPresented: $showingConfirmation,
+        .confirmationDialog(NCLRT("ui.confirm.download.and.installation"), isPresented: $showingConfirmation,
                             titleVisibility: .visible) {
             if let version = confirmationVersion {
-                Button(resource.kind == .mods ? "确认安装" : "下载并安装") {
+                Button(resource.kind == .mods ? NCLRT("ui.confirm.install") : NCLRT("ui.download.and.install")) {
                     model.startInstall(version, for: resource)
                     dismiss()
                 }
             }
-            Button("取消", role: .cancel) { confirmationVersion = nil }
+            Button(NCLRT("ui.cancel"), role: .cancel) { confirmationVersion = nil }
         } message: {
             if let version = confirmationVersion {
                 let summary = "\(resource.name) · \(version.version)\n\(byteCount(version.fileSize))"
@@ -2649,7 +2651,7 @@ private struct NCLRVersionPickerView: View {
                     Text(version.name).font(.headline)
                     Spacer()
                     if isPreferred {
-                        Text("推荐").font(.caption.weight(.semibold)).foregroundStyle(palette.accent)
+                        Text(NCLRT("ui.recommended")).font(.caption.weight(.semibold)).foregroundStyle(palette.accent)
                     }
                 }
                 Text("\(version.version) · \(sizeText)")
@@ -2719,17 +2721,17 @@ private func modVersionWarning(_ version: NCLRResourceVersion) -> String? {
     } ?? false
     let gameMismatch = game.map { !version.gameVersions.isEmpty && !version.gameVersions.contains($0) } ?? false
     let nclrMismatch = nclr.map { !version.nclrVersions.isEmpty && !version.nclrVersions.contains($0) } ?? false
-    return apiMismatch || gameMismatch || nclrMismatch ? "版本不一致，可能不兼容" : nil
+    return apiMismatch || gameMismatch || nclrMismatch ? NCLRT("ui.versions.do.not.match.and") : nil
 }
 
 private func compatibilityDescription(_ version: NCLRResourceVersion, currentGame: String) -> String {
     if version.gameVersions.isEmpty {
-        return "Minecraft 兼容性未知；NCLR/Horizon 兼容性未验证。"
+        return NCLRT("ui.minecraft.compatibility.is.unknown.ktan")
     }
     if version.gameVersions.contains(currentGame) {
-        return "来源声明支持 Minecraft \(currentGame)；NCLR/Horizon 兼容性仍以实际运行结果为准。"
+        return String(format: NCLRT("ui.download.source.minecraft.supported"), String(describing: currentGame))
     }
-    return "来源未声明支持当前 Minecraft \(currentGame)；仍可查看并自行确认安装。"
+    return String(format: NCLRT("ui.download.source.minecraft.unsupported"), String(describing: currentGame))
 }
 
 private func byteCount(_ bytes: Int64) -> String {

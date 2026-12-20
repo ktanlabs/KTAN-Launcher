@@ -17,6 +17,8 @@ source "$ROOT/scripts/ios-swift-support.sh"
 
 test -f "$MAIN_SOURCE"
 
+python3 "$ROOT/scripts/check-localization.py"
+
 if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*["]NCLRAuthSession[.]h["]' "$MAIN_SOURCE"; then
     test -s "$ROOT/ios/NCLRAuthSession.h"
     test -s "$ROOT/ios/NCLRAuthSession.m"

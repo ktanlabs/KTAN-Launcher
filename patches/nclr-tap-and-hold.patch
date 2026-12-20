@@ -1,0 +1,321 @@
+--- a/crates/horizon-client-render/src/touch.rs
++++ b/crates/horizon-client-render/src/touch.rs
+@@ -482,8 +482,28 @@
+         }
+     }
+ 
++    /// The alternative tap-and-hold scheme: in a crosshair layout with
++    /// neither Attack nor Use on screen, a tap and a hold on the world stand
++    /// in for those two buttons. It can be switched off in the touch settings.
++    pub fn tap_and_hold_active(&self) -> bool {
++        self.settings.tap_and_hold
++            && self.settings.crosshair()
++            && !self.visible(Control::Attack)
++            && !self.visible(Control::Use)
++            && !self
++                .settings
++                .extra_buttons
++                .iter()
++                .any(|button| button.label == "MouseLeft" || button.label == "MouseRight")
++    }
++
++    /// How long a look finger rests before it becomes a continuous action.
++    fn tap_hold_delay(&self) -> Duration {
++        Duration::from_millis(self.settings.tap_hold_delay_ms.clamp(150, 800) as u64)
++    }
++
+     fn world_gestures(&self) -> bool {
+-        !self.settings.crosshair() || self.settings.crosshair_gestures
++        !self.settings.crosshair() || self.settings.crosshair_gestures || self.tap_and_hold_active()
+     }
+ 
+     /// One touch event: finger `id` at `point` (0..1 of the surface), as it
+@@ -510,6 +530,7 @@
+             self.settings.attack_button_look && self.crosshair() && !self.inventory_mode;
+         let sneak_rect = self.placement(Control::Sneak).rect(aspect);
+         let swipe = self.swipe_fingers.contains(&id);
++        let hold_delay = self.tap_hold_delay();
+         let Some((role, previous)) = self.fingers.get_mut(&id) else {
+             return [0.0; 2];
+         };
+@@ -522,7 +543,7 @@
+                 committed,
+                 ..
+             } => {
+-                if !*dragged && since.elapsed() >= HOLD_DELAY {
++                if !*dragged && since.elapsed() >= hold_delay {
+                     *committed = true;
+                 }
+                 *dragged |= ((point[0] - start[0]) * aspect).hypot(point[1] - start[1]) > DRAG_SLOP;
+@@ -582,7 +603,7 @@
+                 held_use,
+                 ..
+             } => {
+-                if self.world_gestures() && !dragged && since.elapsed() < HOLD_DELAY {
++                if self.world_gestures() && !dragged && since.elapsed() < self.tap_hold_delay() {
+                     self.tap_aim = Some(self.aim_at(start));
+                     self.last_marker = Some((start, Instant::now()));
+                     self.pending_tap = Some((self.aim_at(start), held_use));
+@@ -950,6 +971,7 @@
+             return state;
+         }
+         let mut hold = None;
++        let hold_delay = self.tap_hold_delay();
+         for (role, point) in self.fingers.values_mut() {
+             if let Role::Look {
+                 since,
+@@ -959,7 +981,7 @@
+                 ..
+             } = role
+             {
+-                if !*dragged && since.elapsed() >= HOLD_DELAY {
++                if !*dragged && since.elapsed() >= hold_delay {
+                     *committed = true;
+                 }
+                 if !*dragged || *committed {
+@@ -987,6 +1009,15 @@
+                 }
+             }
+         }
++        // On non-pixel schemes (keypad) a completed quick tap becomes a
++        // one-shot Attack/Use press, so tap-and-hold works without the
++        // Attack and Use buttons there too.
++        if !self.settings.experimental_pixel_touch
++            && self.tap_and_hold_active()
++            && let Some((_, held_use)) = self.pending_tap.take()
++        {
++            state.triggers[usize::from(!held_use)] = 1.0;
++        }
+         self.apply_use_once(&mut state);
+         state
+     }
+--- a/crates/horizon-client-render/src/touch/layout.rs
++++ b/crates/horizon-client-render/src/touch/layout.rs
+@@ -321,6 +321,15 @@
+     /// In the crosshair schemes, taps and holds on the world also attack and
+     /// use (at the crosshair), as in the tap schemes.
+     pub crosshair_gestures: bool,
++    /// Alternative tap-and-hold interaction (`tapHold` in keymap.json). It
++    /// takes over when the crosshair scheme has neither the Attack nor the
++    /// Use button on screen: a quick tap attacks, uses or places, and a long
++    /// hold keeps the continuous action (mining, eating, charging a bow,
++    /// raising a shield, using an item).
++    pub tap_and_hold: bool,
++    /// How long a finger must rest before it counts as a hold
++    /// (`tapHoldDelay` in keymap.json, milliseconds, 150-800).
++    pub tap_hold_delay_ms: u16,
+     /// In the crosshair schemes, dragging the attack button turns the camera.
+     pub attack_button_look: bool,
+     /// In the tap schemes, the use button shows while it would act on what
+@@ -404,6 +413,8 @@
+             sensitivity_vertical: 1.0,
+             sprint_toggle: false,
+             crosshair_gestures: false,
++            tap_and_hold: true,
++            tap_hold_delay_ms: 350,
+             attack_button_look: true,
+             contextual_interact: false,
+             dynamic_joystick: false,
+@@ -502,6 +513,12 @@
+         if let Some(dynamic) = json.get("dynamicJoystick").and_then(|v| v.as_bool()) {
+             self.dynamic_joystick = dynamic;
+         }
++        if let Some(tap_hold) = json.get("tapHold").and_then(|v| v.as_bool()) {
++            self.tap_and_hold = tap_hold;
++        }
++        if let Some(delay) = json.get("tapHoldDelay").and_then(|v| v.as_f64()) {
++            self.tap_hold_delay_ms = delay.round().clamp(150.0, 800.0) as u16;
++        }
+         if let Some(left) = json.get("leftHanded").and_then(|v| v.as_bool()) {
+             self.left_handed = left;
+         }
+@@ -828,6 +845,7 @@
+         self.circle_size = finite_or(self.circle_size, 32.0).clamp(16.0, 64.0);
+         self.dynamic_area_x = finite_or(self.dynamic_area_x, 0.25).clamp(0.0, 1.0);
+         self.dynamic_area_y = finite_or(self.dynamic_area_y, 1.0).clamp(0.0, 1.0);
++        self.tap_hold_delay_ms = self.tap_hold_delay_ms.clamp(150, 800);
+     }
+ 
+     /// Whether attack and use act on the crosshair rather than on a tap.
+@@ -1177,6 +1195,33 @@
+     }
+ 
+     #[test]
++    fn tap_and_hold_options_load_from_keymap_and_sanitize() {
++        let mut s = Settings::default();
++        assert!(s.tap_and_hold);
++        assert_eq!(s.tap_hold_delay_ms, 350);
++        let dir = temp_file("tap-hold");
++        std::fs::write(
++            &dir,
++            br#"{"tapHold":false,"tapHoldDelay":600,"layout":{}}"#,
++        )
++        .unwrap();
++        s.apply_launcher_keymap(&dir);
++        std::fs::remove_file(&dir).unwrap();
++        assert!(!s.tap_and_hold);
++        assert_eq!(s.tap_hold_delay_ms, 600);
++        s.tap_hold_delay_ms = 50;
++        s.sanitize();
++        assert_eq!(s.tap_hold_delay_ms, 150);
++        s.tap_hold_delay_ms = 5000;
++        s.sanitize();
++        assert_eq!(s.tap_hold_delay_ms, 800);
++        // Saved files without the new options keep the defaults.
++        let read: Settings = serde_json::from_str(r#"{"mode":"crosshair"}"#).unwrap();
++        assert!(read.tap_and_hold);
++        assert_eq!(read.tap_hold_delay_ms, 350);
++    }
++
++    #[test]
+     fn factory_controls_are_on_screen_in_every_mode() {
+         let s = Settings::default();
+         for row in s.layouts {
+--- a/crates/horizon-client-render/src/touch/touchpad.rs
++++ b/crates/horizon-client-render/src/touch/touchpad.rs
+@@ -1,6 +1,5 @@
+ //! NCLR's versioned iOS touchpad profile, shared by drawing and hit testing.
+ use super::{Control, DOUBLE_TAP, DRAG_SLOP, HOLD_DELAY, Placement, TouchControls, layout};
+-use super::layout::Settings;
+ use crate::hud::{HudAtlas, HudBatch, Rect, rgba};
+ use serde::Deserialize;
+ use std::collections::{BTreeMap, HashSet};
+@@ -1043,6 +1042,14 @@
+                 let mut probe = layout::Settings::default();
+                 probe.apply_launcher_keymap(&home.join("keymap.json"));
+                 controls.settings.hitbox = probe.hitbox;
++                controls.settings.tap_and_hold = probe.tap_and_hold;
++                controls.settings.tap_hold_delay_ms = probe.tap_hold_delay_ms;
++                // The launcher's Attack and Use switches hide those controls for
++                // both controllers; carry them into the touchpad profile too.
++                controls.settings.button_visibility[Control::Attack as usize] =
++                    probe.button_visibility[Control::Attack as usize];
++                controls.settings.button_visibility[Control::Use as usize] =
++                    probe.button_visibility[Control::Use as usize];
+                 controls.settings.attack_speed = probe.attack_speed;
+                 controls.settings.acceleration_sensitivity = probe.acceleration_sensitivity;
+                 controls.settings.cursor_scale = probe.cursor_scale;
+--- a/crates/horizon-client-render/src/touch/tests/gestures.rs
++++ b/crates/horizon-client-render/src/touch/tests/gestures.rs
+@@ -285,3 +285,121 @@
+     t.update(1, [0.6, 0.4], true, false);
+     assert_eq!(t.pointer(), None);
+ }
++
++/// Hides both crosshair buttons, as the touch editor does when the player
++/// disables Attack and Use.
++fn without_attack_and_use(t: &mut TouchControls) {
++    t.settings.button_visibility[Control::Attack as usize] = layout::HIDDEN;
++    t.settings.button_visibility[Control::Use as usize] = layout::HIDDEN;
++}
++
++#[test]
++fn tap_and_hold_takes_over_when_attack_and_use_are_disabled() {
++    let mut t = TouchControls::default();
++    t.settings.mode = Mode::Crosshair;
++    t.settings.crosshair_gestures = false;
++    assert!(!t.tap_and_hold_active(), "both buttons are still on screen");
++    without_attack_and_use(&mut t);
++    assert!(t.tap_and_hold_active());
++    // A quick tap attacks at the crosshair, as a short world tap. The
++    // keypad path presses Attack through a one-shot trigger.
++    let point = [0.5, 0.4];
++    assert_eq!(t.control_at(point), None, "the tap lands on the world");
++    t.update(1, point, true, false);
++    t.update(1, point, false, true);
++    assert_eq!(t.poll_state().triggers, [0.0, 1.0]);
++    assert_eq!(t.aim, Some([0.5, 0.5]));
++    assert_eq!(t.take_tap(), None, "the game acts through the trigger");
++    assert_eq!(t.poll_state().triggers, [0.0; 2], "one tap is delivered once");
++    t.clear();
++    // With a placeable or edible item the same tap uses the item instead.
++    t.hold_uses_item = true;
++    t.update(2, point, true, false);
++    t.update(2, point, false, true);
++    assert_eq!(t.poll_state().triggers, [1.0, 0.0]);
++    assert_eq!(t.take_tap(), None);
++    assert_eq!(t.aim, Some([0.5, 0.5]));
++}
++
++#[test]
++fn tap_and_hold_hold_keeps_the_action_and_never_also_taps() {
++    for held_use in [false, true] {
++        let mut t = TouchControls::default();
++        t.settings.mode = Mode::Crosshair;
++        without_attack_and_use(&mut t);
++        t.hold_uses_item = held_use;
++        t.update(1, [0.6, 0.5], true, false);
++        age(&mut t, 1, 400);
++        let state = t.poll_state();
++        assert!(t.holding);
++        assert_eq!(t.holding_use, held_use);
++        assert_eq!(state.triggers[usize::from(!held_use)], 1.0);
++        assert_eq!(state.triggers[usize::from(held_use)], 0.0);
++        assert_eq!(t.aim, Some([0.5, 0.5]));
++        // Releasing ends the hold and does not deliver a tap for the same
++        // finger. A repeated poll while held keeps the single trigger.
++        assert_eq!(t.poll_state().triggers[usize::from(!held_use)], 1.0);
++        t.update(1, [0.6, 0.5], false, true);
++        assert_eq!(t.poll_state().triggers, [0.0; 2]);
++        assert_eq!(t.take_tap(), None);
++        assert!(!t.holding);
++    }
++}
++
++#[test]
++fn tap_and_hold_delay_is_configurable_and_never_conflicts_with_buttons() {
++    let mut t = TouchControls::default();
++    t.settings.mode = Mode::Crosshair;
++    without_attack_and_use(&mut t);
++    t.settings.tap_hold_delay_ms = 600;
++    t.update(1, [0.5, 0.5], true, false);
++    age(&mut t, 1, 400);
++    assert_eq!(t.poll_state().triggers, [0.0; 2]);
++    t.update(1, [0.5, 0.5], false, true);
++    assert_eq!(t.take_tap(), Some(false), "released before the hold delay");
++    t.clear();
++    t.update(2, [0.5, 0.5], true, false);
++    age(&mut t, 2, 650);
++    assert_eq!(t.poll_state().triggers[1], 1.0);
++    t.update(2, [0.5, 0.5], false, true);
++    assert_eq!(t.take_tap(), None);
++
++    // One visible button keeps the old crosshair scheme: no world gestures.
++    t.clear();
++    t.settings.button_visibility[Control::Use as usize] = layout::FOLLOW_SCHEME;
++    assert!(!t.tap_and_hold_active());
++    t.update(3, [0.6, 0.6], true, false);
++    t.update(3, [0.6, 0.6], false, true);
++    assert_eq!(t.take_tap(), None);
++    assert_eq!(t.poll_state().triggers, [0.0; 2]);
++
++    // Turning the option off restores the old behaviour as well.
++    without_attack_and_use(&mut t);
++    t.settings.tap_and_hold = false;
++    assert!(!t.tap_and_hold_active());
++}
++
++#[test]
++fn tap_and_hold_quick_tap_presses_attack_once_without_pixel_touch() {
++    let mut controls = TouchControls::default();
++    controls.settings.mode = Mode::Crosshair;
++    controls.settings.tap_and_hold = true;
++    controls.settings.experimental_pixel_touch = false;
++    controls.settings.button_visibility[Control::Attack as usize] = layout::HIDDEN;
++    controls.settings.button_visibility[Control::Use as usize] = layout::HIDDEN;
++    controls.hold_uses_item = false;
++    let point = [0.6, 0.4];
++    controls.update(1, point, true, false);
++    controls.update(1, point, false, true);
++    let state = controls.poll_state();
++    assert_eq!(state.triggers, [0.0, 1.0]);
++    assert!(!controls.holding);
++    assert_eq!(controls.take_tap(), None);
++    let next = controls.poll_state();
++    assert_eq!(next.triggers, [0.0, 0.0]);
++    controls.hold_uses_item = true;
++    controls.update(2, point, true, false);
++    controls.update(2, point, false, true);
++    assert_eq!(controls.poll_state().triggers, [1.0, 0.0]);
++    assert_eq!(controls.take_tap(), None);
++}

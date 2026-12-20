@@ -129,6 +129,7 @@ private struct HomePhotoPicker: UIViewControllerRepresentable {
 }
 
 private struct HomeEditor: View {
+    @ObservedObject private var language = NCLRLanguageModel.shared
     @ObservedObject var model: LauncherPageModel
     @State private var photos = false
     @State private var files = false
@@ -139,41 +140,41 @@ private struct HomeEditor: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Button("取消") { model.action("closeEditor", [:]) }
+                Button(NCLRT("ui.cancel")) { model.action("closeEditor", [:]) }
                 Spacer()
                 if busy { ProgressView() }
                 Spacer()
-                Button("保存", action: save).font(.headline)
+                Button(NCLRT("ui.save"), action: save).font(.headline)
                     .accessibilityIdentifier("nclr.background.save")
             }
             .frame(minHeight: 44)
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("启动器背景").font(.headline)
+                    Text(NCLRT("ui.launcher.background")).font(.headline)
                     Menu {
-                        Button { photos = true } label: { Label("从相册选择", systemImage: "photo") }
-                        Button { files = true } label: { Label("从文件导入", systemImage: "folder") }
+                        Button { photos = true } label: { Label(NCLRT("ui.chinese"), systemImage: "photo") }
+                        Button { files = true } label: { Label(NCLRT("ui.import.from.files"), systemImage: "folder") }
                     } label: {
-                        Label(model.background == nil ? "导入图片" : "更换图片", systemImage: "photo.badge.plus")
+                        Label(model.background == nil ? NCLRT("ui.import.picture") : NCLRT("ui.change.image"), systemImage: "photo.badge.plus")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
                     if model.background != nil {
-                        Button("恢复空岛背景") {
+                        Button(NCLRT("ui.restore.sky.island.background")) {
                             model.background = nil
                             changedImage = true
                         }
                     }
                     Divider()
-                    Text("3D 人物").font(.headline)
-                    Text("拖动右侧人物调整位置").font(.caption).foregroundStyle(.secondary)
-                    slider("大小", $model.placement.scale, 0.5...2, 100, "%")
-                    slider("默认朝向", $model.placement.yaw, -180...180, 1, "°")
+                    Text(NCLRT("ui.3d.characters")).font(.headline)
+                    Text(NCLRT("ui.drag.the.character.on.the")).font(.caption).foregroundStyle(.secondary)
+                    slider(NCLRT("ui.size"), $model.placement.scale, 0.5...2, 100, "%")
+                    slider(NCLRT("ui.ace.name.face.direction"), $model.placement.yaw, -180...180, 1, "°")
                     let layout = model.placement.layout(in: model.previewSize)
-                    positionSlider("水平位置", $model.placement.x, layout.horizontal)
-                    positionSlider("垂直位置", $model.placement.feet, layout.vertical)
-                    Button("重置人物") { model.placement = HomePlacement() }
+                    positionSlider(NCLRT("ui.h.position"), $model.placement.x, layout.horizontal)
+                    positionSlider(NCLRT("ui.v.position"), $model.placement.feet, layout.vertical)
+                    Button(NCLRT("ui.reset.character")) { model.placement = HomePlacement() }
                         .frame(minHeight: 44)
                 }
                 .padding(.vertical, 14)
@@ -195,7 +196,7 @@ private struct HomeEditor: View {
             }
         }
         .fileImporter(isPresented: $files, allowedContentTypes: [.image]) { result in
-            guard case .success(let url) = result else { error = "无法打开图片文件"; return }
+            guard case .success(let url) = result else { error = NCLRT("ui.unable.to.open.image.file"); return }
             busy = true
             Task {
                 let image = await Task.detached(priority: .userInitiated) {
@@ -206,8 +207,8 @@ private struct HomeEditor: View {
                 finishImport(image)
             }
         }
-        .alert("启动器背景", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-            Button("好") { error = nil }
+        .alert(NCLRT("ui.launcher.background"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            Button(NCLRT("ui.ok")) { error = nil }
         } message: { Text(error ?? "") }
     }
 
@@ -235,7 +236,7 @@ private struct HomeEditor: View {
 
     private func finishImport(_ image: CGImage?) {
         busy = false
-        guard let image else { error = "无法读取图片，请选择其他图片。"; return }
+        guard let image else { error = NCLRT("ui.unable.to.read.the.image"); return }
         model.background = image
         changedImage = true
     }
@@ -253,7 +254,7 @@ private struct HomeEditor: View {
                 model.action("closeEditor", [:])
             } catch {
                 busy = false
-                self.error = "保存失败，请检查可用空间后重试。"
+                self.error = NCLRT("ui.save.failed.please.check.the")
             }
         }
     }
@@ -284,6 +285,7 @@ private struct LauncherRow: Identifiable {
 }
 
 private struct LauncherPage: View {
+    @ObservedObject private var language = NCLRLanguageModel.shared
     let page: String
     @ObservedObject var model: LauncherPageModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -300,9 +302,9 @@ private struct LauncherPage: View {
 
     private var toolbarTitle: String? {
         switch page {
-        case "versions": return "版本"
+        case "versions": return NCLRT("ui.versions")
         case "mods", "pack": return model.text("title")
-        case "touch": return "触控"
+        case "touch": return NCLRT("ui.touch")
         default: return nil
         }
     }
@@ -315,13 +317,13 @@ private struct LauncherPage: View {
                 ToolbarItemGroup(placement: .primaryAction) {
                     switch page {
                     case "versions":
-                        toolbarButton("添加版本", symbol: "plus", action: "add")
+                        toolbarButton(NCLRT("ui.add.version"), symbol: "plus", action: "add")
                     case "touch":
-                        toolbarButton("编辑布局", symbol: "slider.horizontal.3", action: "edit")
+                        toolbarButton(NCLRT("ui.edit.section"), symbol: "slider.horizontal.3", action: "edit")
                     default:
-                        toolbarButton(page == "mods" ? "导入模组" : "导入",
+                        toolbarButton(page == "mods" ? NCLRT("ui.import.module") : NCLRT("ui.import"),
                                       symbol: "square.and.arrow.down", action: "import")
-                        toolbarButton("下载", symbol: "arrow.down.circle", action: "download")
+                        toolbarButton(NCLRT("ui.download"), symbol: "arrow.down.circle", action: "download")
                     }
                 }
             }
@@ -375,12 +377,12 @@ private struct LauncherPage: View {
                 VStack(alignment: .trailing, spacing: 8) {
                     VStack(spacing: 8) {
                         HStack(spacing: 8) {
-                            stat("已启用模组", "puzzlepiece.fill", "modCount", 2, compactStats)
-                            stat("游戏实例", "square.stack.3d.up.fill", "versionCount", 1, compactStats)
+                            stat(NCLRT("ui.module.enabled"), "puzzlepiece.fill", "modCount", 2, compactStats)
+                            stat(NCLRT("ui.game.example"), "square.stack.3d.up.fill", "versionCount", 1, compactStats)
                         }
                         HStack(spacing: 8) {
-                            stat("光影包", "sun.max.fill", "shaderCount", 3, compactStats)
-                            stat("资源包", "shippingbox.fill", "packCount", 4, compactStats)
+                            stat(NCLRT("ui.shader.packs"), "sun.max.fill", "shaderCount", 3, compactStats)
+                            stat(NCLRT("ui.resource.packs"), "shippingbox.fill", "packCount", 4, compactStats)
                         }
                     }
                     .frame(width: cardWidth * 2 + 8)
@@ -444,7 +446,7 @@ private struct LauncherPage: View {
             }
             Divider()
             Button { model.action("open", ["page": 1]) } label: {
-                Label("管理版本", systemImage: "square.stack.3d.up")
+                Label(NCLRT("ui.manage.versions"), systemImage: "square.stack.3d.up")
             }
         } label: {
             HStack(spacing: 9) {
@@ -501,7 +503,7 @@ private struct LauncherPage: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if model.flag("cancelVisible") {
-                Button("取消下载") { model.action("cancel", [:]) }
+                Button(NCLRT("ui.cancel.2")) { model.action("cancel", [:]) }
                     .font(.subheadline.bold()).buttonStyle(.plain).frame(minHeight: 44)
             }
         }
@@ -515,7 +517,7 @@ private struct LauncherPage: View {
                 card {
                     HStack(spacing: 12) {
                         rowTitle(row).padding(.vertical, 14)
-                        button(row.current ? "当前" : "选择", width: 80) {
+                        button(row.current ? NCLRT("ui.current") : NCLRT("ui.select"), width: 80) {
                             model.action("select", ["index": row.index])
                         }
                     }
@@ -530,7 +532,7 @@ private struct LauncherPage: View {
                             text(model.text("status"), 11, .semibold, "progressLabel")
                             progress(track: "versionTrack", tint: "versionProgress")
                         }
-                        button("取消", font: 11, width: 56, height: 44) { model.action("cancel", [:]) }
+                        button(NCLRT("ui.cancel"), font: 11, width: 56, height: 44) { model.action("cancel", [:]) }
                             .disabled(!model.flag("cancelEnabled"))
                     }
                     .padding(.leading, 16)
@@ -547,7 +549,7 @@ private struct LauncherPage: View {
             if !model.text("refusals").isEmpty {
                 card {
                     VStack(alignment: .leading, spacing: 5) {
-                        text("WASM 行为未加载，相关模组内容已禁用", 12, .semibold, "warningTitle")
+                        text(NCLRT("ui.wasm.behavior.not.loaded.related"), 12, .semibold, "warningTitle")
                         text(model.text("refusals"), 10, .regular, "warningBody")
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -570,7 +572,7 @@ private struct LauncherPage: View {
                             text(row.title, 14, .semibold, "rowTitle")
                             text(row.detail, 10, .regular, "detail")
                             if row.warning {
-                                text("版本不一致，可能不兼容", 11, .medium, "orange")
+                                text(NCLRT("ui.versions.do.not.match.and"), 11, .medium, "orange")
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -587,19 +589,19 @@ private struct LauncherPage: View {
                                     Button {
                                         model.action("details", ["index": row.index])
                                     } label: {
-                                        Label("详情", systemImage: "info.circle")
+                                        Label(NCLRT("ui.details"), systemImage: "info.circle")
                                     }
                                 }
                                 Button(role: .destructive) {
                                     model.action("delete", ["index": row.index, "id": row.id])
                                 } label: {
-                                    Label("删除", systemImage: "trash")
+                                    Label(NCLRT("ui.delete"), systemImage: "trash")
                                 }
                             } label: {
                                 Image(systemName: "ellipsis")
                                     .frame(width: 44, height: 44)
                             }
-                            .accessibilityLabel("管理 " + row.title)
+                            .accessibilityLabel(NCLRT("ui.management") + row.title)
                         }
                     }
                     .padding(.horizontal, 16)
@@ -630,51 +632,72 @@ private struct LauncherPage: View {
 
     private func touchOptions(stacked: Bool) -> some View {
         settingsCard(spacing: 10, horizontal: 14, vertical: 12) {
-            touchSelector("触控控制器", "controller")
+            touchSelector(NCLRT("ui.touch.controller"), "controller")
             if model.flag("touchpad") {
                 if stacked {
                     VStack(alignment: .leading, spacing: 12) {
-                        touchSelector("移动方式", "movement")
-                        touchSelector("交互方式", "interaction")
+                        touchSelector(NCLRT("ui.movement"), "movement")
+                        touchSelector(NCLRT("ui.interaction"), "interaction")
                     }
                 } else {
                     HStack(alignment: .top, spacing: 12) {
-                        touchSelector("移动方式", "movement")
-                        touchSelector("交互方式", "interaction")
+                        touchSelector(NCLRT("ui.movement"), "movement")
+                        touchSelector(NCLRT("ui.interaction"), "interaction")
                     }
                 }
             }
+            VStack(alignment: .leading, spacing: 8) {
+                inputHeader(NCLRT("ui.tap.and.hold"), icon: "hand.tap") {
+                    control("tapHold", intrinsic: true)
+                }
+                text(NCLRT("ui.tap.and.hold.description"), 11, .regular, "subdued")
+                HStack(spacing: 10) {
+                    text(NCLRT("ui.tap.hold.delay"), 13, .regular, "body")
+                    Spacer()
+                    text(model.text("tapHoldDelayValue"), 11, .semibold, "current")
+                }
+                control("tapHoldDelay", height: 44)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                text(NCLRT("ui.touch.buttons"), 14, .semibold, "ink").accessibilityHidden(true)
+                inputHeader(NCLRT("ui.attack.button"), icon: "scope") {
+                    control("attackButton", intrinsic: true)
+                }
+                inputHeader(NCLRT("ui.use.button"), icon: "hand.point.up") {
+                    control("useButton", intrinsic: true)
+                }
+            }
             VStack(alignment: .leading, spacing: 4) {
-                text("视角灵敏度", 14, .semibold, "ink").accessibilityHidden(true)
+                text(NCLRT("ui.view.sensitivity"), 14, .semibold, "ink").accessibilityHidden(true)
                 HStack(spacing: 10) {
                     control("sensitivity", height: 44)
                     text(model.text("sensitivityValue"), 11, .semibold, "current")
                         .frame(width: 56, alignment: .trailing)
                 }
-                text("拖动场景时的视角转速，可调 50%～1000%；100% 为默认，调低更便于精细瞄准。", 11, .regular, "subdued")
+                text(NCLRT("ui.the.angular.velocity.of.the"), 11, .regular, "subdued")
             }
             VStack(alignment: .leading, spacing: 4) {
-                text("加速度灵敏度", 14, .semibold, "ink").accessibilityHidden(true)
+                text(NCLRT("ui.acceleration.sensitivity"), 14, .semibold, "ink").accessibilityHidden(true)
                 HStack(spacing: 10) {
                     control("accelerationSensitivity", height: 44)
                     text(model.text("accelerationSensitivityValue"), 11, .semibold, "current")
                         .frame(width: 56, alignment: .trailing)
                 }
-                text("快速拖动时增强视角转速，可调 0～2；0 为关闭加速。", 11, .regular, "subdued")
+                text(NCLRT("ui.increases.the.view.rotation.speed"), 11, .regular, "subdued")
             }
             VStack(alignment: .leading, spacing: 4) {
-                text("虚拟鼠标", 14, .semibold, "ink").accessibilityHidden(true)
+                text(NCLRT("ui.virtual.mouse"), 14, .semibold, "ink").accessibilityHidden(true)
                 control("virtualMouse", height: 44)
-                text("打开：由触屏拖动驱动屏幕上的指针；关闭：直接触屏转动视角。", 11, .regular, "subdued")
+                text(NCLRT("ui.on.drag.the.touchscreen.to"), 11, .regular, "subdued")
             }
             VStack(alignment: .leading, spacing: 4) {
-                text("虚拟鼠标速度", 14, .semibold, "ink").accessibilityHidden(true)
+                text(NCLRT("ui.virtual.mouse.speed"), 14, .semibold, "ink").accessibilityHidden(true)
                 HStack(spacing: 10) {
                     control("virtualMouseSpeed", height: 44)
                     text(model.text("virtualMouseSpeedValue"), 11, .semibold, "current")
                         .frame(width: 56, alignment: .trailing)
                 }
-                text("触屏虚拟鼠标模式下的指针移动速度，可调 0.5×～10×。", 11, .regular, "subdued")
+                text(NCLRT("ui.the.pointer.movement.speed.in"), 11, .regular, "subdued")
             }
         }
     }
@@ -689,7 +712,7 @@ private struct LauncherPage: View {
 
     private var touchPreview: some View {
         settingsCard(spacing: 10, horizontal: 14, vertical: 12) {
-            text("当前布局", 15, .semibold, "ink")
+            text(NCLRT("ui.current.layout"), 15, .semibold, "ink")
             if model.flag("touchpad") {
                 control("scene", height: 44)
             }
@@ -701,7 +724,7 @@ private struct LauncherPage: View {
             }
             if model.flag("touchpad") {
                 VStack(alignment: .leading, spacing: 6) {
-                    text("场景不透明度", 14, .semibold, "ink")
+                    text(NCLRT("ui.scene.opacity"), 14, .semibold, "ink")
                     ForEach(opacityControls) { scene in
                         VStack(alignment: .leading, spacing: 2) {
                             text(scene.title, 13, .regular, "sceneCaption").accessibilityHidden(true)
@@ -709,7 +732,7 @@ private struct LauncherPage: View {
                                 controlView(scene.slider, height: 44)
                                 text(model.text(scene.id), 11, .semibold, "current")
                                     .frame(width: 48, alignment: .trailing)
-                                    .accessibilityLabel(scene.title + "不透明度百分比")
+                                    .accessibilityLabel(scene.title + NCLRT("ui.opacity.percentage"))
                             }
                         }
                     }
@@ -724,14 +747,18 @@ private struct LauncherPage: View {
 
     private var settings: some View {
         Group {
-            text("设置", 28, .bold, "title").accessibilityAddTraits(.isHeader)
+            text(NCLRT("ui.settings"), 28, .bold, "title").accessibilityAddTraits(.isHeader)
             settingsCard(spacing: 8) {
-                eyebrow("外观")
+                eyebrow(NCLRT("ui.language"))
+                control("language")
+            }
+            settingsCard(spacing: 8) {
+                eyebrow(NCLRT("ui.appearance"))
                 control("theme")
                 Divider()
                 Button { model.action("editBackground", [:]) } label: {
-                    inputHeader("启动器背景", icon: "photo.on.rectangle.angled") {
-                        Text("编辑背景与人物").font(.subheadline)
+                    inputHeader(NCLRT("ui.launcher.background"), icon: "photo.on.rectangle.angled") {
+                        Text(NCLRT("ui.edit.background.and.characters")).font(.subheadline)
                         Image(systemName: "chevron.right").font(.caption.bold())
                     }
                     .frame(minHeight: 44).contentShape(Rectangle())
@@ -741,30 +768,30 @@ private struct LauncherPage: View {
                 .accessibilityIdentifier("nclr.settings.background")
             }
             settingsCard(spacing: 7) {
-                eyebrow("资源下载")
+                eyebrow(NCLRT("ui.resource.download"))
                 control("source", height: 44)
-                text("国内源由 BMCLAPI 提供，失败时自动使用 Mojang 官方源。下次下载生效。", 12, .regular, "body")
-                settingValue("下载并发", "concurrencyValue")
+                text(NCLRT("ui.the.domestic.source.is.provided"), 12, .regular, "body")
+                settingValue(NCLRT("ui.download.and.share"), "concurrencyValue")
                 control("downloadConcurrency")
-                text("同时下载 1–64 个资源文件，默认 64 路。修改后于下一次资源下载生效。", 11, .regular, "subdued")
+                text(NCLRT("ui.download.1.64.resource.files"), 11, .regular, "subdued")
             }
             settingsCard(spacing: 7) {
-                inputHeader("更多版本联机", icon: "network") {
+                inputHeader(NCLRT("ui.more.versions.online"), icon: "network") {
                     control("moreServerVersions", intrinsic: true)
                 }
-                text("自动识别 Java 版服务器协议，也可以在多人游戏中手动指定。旧版本兼容仍在测试中。关闭后只使用 26.3 协议，保留每个服务器的设置。", 12, .regular, "body")
+                text(NCLRT("ui.automatically.detects.the.java.edition"), 12, .regular, "body")
             }
             settingsCard(spacing: 7) {
-                settingValue("WASM 模组内存", "wasmValue")
+                settingValue(NCLRT("ui.wasm.module.memory"), "wasmValue")
                 control("wasm")
-                text("wasm 模组共享的线性内存上限，默认 1024 MB，按 256 MB 调节。设备内存紧张或加载 wasm 模组闪退时调低；调高只放宽上限，不会预占内存。下次启动游戏生效。",
+                text(NCLRT("ui.the.maximum.linear.memory.shared"),
                      11, .regular, "subdued")
             }
             settingsCard(spacing: 0) {
                 HStack(spacing: 14) {
                     VStack(alignment: .leading, spacing: 6) {
-                        eyebrow("界面动效")
-                        text("开启后，切换页面时使用动态高斯模糊过渡；关闭后保留轻量滑动动画，以降低图形渲染开销。",
+                        eyebrow(NCLRT("ui.interface.animation"))
+                        text(NCLRT("ui.when.enabled.a.dynamic.gaussian"),
                              12, .regular, "body")
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -772,28 +799,28 @@ private struct LauncherPage: View {
                 }
             }
             settingsCard(spacing: 5, horizontal: 14, vertical: 10) {
-                inputHeader(model.flag("gyroAvailable") ? "陀螺仪视角" : "此设备不支持陀螺仪", icon: "gyroscope") {
+                inputHeader(model.flag("gyroAvailable") ? NCLRT("ui.gyroscope.view") : NCLRT("ui.this.device.does.not.support"), icon: "gyroscope") {
                     control("gyroEnabled", intrinsic: true)
                 }
                 inputSlider("gyro", value: "gyroValue", valueWidth: 42)
                 axisRows("gyroAxes")
             }
             settingsCard(spacing: 5, horizontal: 14, vertical: 10) {
-                inputHeader("外接鼠标", icon: "computermouse") { EmptyView() }
-                text("键鼠接入时触控键自动隐藏。灵敏度倍率会乘到游戏内灵敏度上；反转轴可在游戏内选项中调整。", 11, .regular, "mouseHint")
+                inputHeader(NCLRT("ui.external.mouse"), icon: "computermouse") { EmptyView() }
+                text(NCLRT("ui.the.touch.buttons.are.automatically"), 11, .regular, "mouseHint")
                 if !model.text("diagnostics").isEmpty {
                     text(model.text("diagnostics"), 12, .medium, "diagnostics")
                         .accessibilityIdentifier("nclr.settings.rawMouseDiagnostics")
                 }
                 inputSlider("mouseLookSensitivity", value: "mouseLookSensitivityValue", valueWidth: 56,
-                            label: "灵敏度倍率")
+                            label: NCLRT("ui.sensitivity.multiplier"))
             }
             settingsCard(spacing: 6) {
-                eyebrow("关于")
+                eyebrow(NCLRT("ui.about"))
                 text(model.text("about"), 11, .regular, "status")
             }
             Button { model.action("clear", [:]) } label: {
-                Text("清除本地启动器数据")
+                Text(NCLRT("ui.clear.local.launcher.data"))
                     .font(.system(size: 15, weight: .semibold))
                     .frame(maxWidth: .infinity, minHeight: 42)
             }
@@ -832,7 +859,7 @@ private struct LauncherPage: View {
     }
 
     private func inputSlider(_ key: String, value: String, valueWidth: CGFloat,
-                             label: String = "灵敏度") -> some View {
+                             label: String = NCLRT("ui.sensitivity")) -> some View {
         HStack(spacing: 10) {
             text(label, 12, .medium, "caption")
             control(key)
@@ -1070,6 +1097,7 @@ final class NCLRLauncherModalToolbar: NSObject {
 }
 
 private struct LauncherModalPage: View {
+    @ObservedObject private var language = NCLRLanguageModel.shared
     let title: String
     let content: UIView
     let palette: NCLRAccountPalette
