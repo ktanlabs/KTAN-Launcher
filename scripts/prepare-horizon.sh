@@ -328,7 +328,7 @@ fi
 # Mod API: a mob may ride a player, with a mod-chosen seat offset for carrying.
 PASSENGER_API_PATCH="$ROOT/patches/nclr-entity-passenger-api.patch"
 if ! apply_horizon_patch --reverse --check "$PASSENGER_API_PATCH" 2>/dev/null; then
-    apply_horizon_patch "$PASSENGER_API_PATCH"
+    apply_horizon_patch --recount "$PASSENGER_API_PATCH"
 fi
 
 # The two standalone source directories belong to the new protocol layer.

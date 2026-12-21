@@ -164,7 +164,7 @@ diff --git a/crates/horizon-client/src/game/modding/native_entity_riding.rs b/cr
                      return None;
                  }
              }
-@@ -821,6 +845,25 @@
+@@ -821,3 +845,23 @@
          }
          any
      }
@@ -187,7 +187,7 @@ diff --git a/crates/horizon-client/src/game/modding/native_entity_riding.rs b/cr
 +        };
 +        mob.extra.riding_offset = offset;
 +        true
-     }
++    }
  }
  
 diff --git a/crates/horizon-client/src/game/modding/native_mounts.rs b/crates/horizon-client/src/game/modding/native_mounts.rs
@@ -206,70 +206,3 @@ diff --git a/crates/horizon-client/src/game/modding/native_mounts.rs b/crates/ho
          if let Some(b) = self.boat_object(id) {
              b.entity_type()
          } else if let Some(c) = self.cart_object(id) {
-diff --git a/crates/horizon-client/src/game/entities/passengers/mob_seating.rs b/crates/horizon-client/src/game/entities/passengers/mob_seating.rs
---- a/crates/horizon-client/src/game/entities/passengers/mob_seating.rs
-+++ b/crates/horizon-client/src/game/entities/passengers/mob_seating.rs
-@@ -2,6 +2,63 @@
- use super::*;
- 
- impl Game<'_> {
-+    /// A player vehicle's current and previous feet position and view yaw.
-+    /// Only integrated-server players carry mobs with a mod seat offset.
-+    fn player_passenger_frame(&self, vehicle: u32) -> Option<(Vec3, Vec3, f32, f32)> {
-+        let target = self
-+            .entity(vehicle)
-+            .and_then(|handle| self.native_entity_target(handle))?;
-+        match target {
-+            crate::game::commands::Target::Player => {
-+                let player = self.player.as_ref()?;
-+                Some((
-+                    player.position,
-+                    self.previous_position,
-+                    self.yaw,
-+                    self.rope_rot_old.0,
-+                ))
-+            }
-+            crate::game::commands::Target::Guest(conn) => {
-+                let guest = self.command_guest(conn)?;
-+                Some((
-+                    Vec3::new(guest.position[0], guest.position[1], guest.position[2]),
-+                    Vec3::new(
-+                        guest.previous_position[0],
-+                        guest.previous_position[1],
-+                        guest.previous_position[2],
-+                    ),
-+                    guest.yaw,
-+                    guest.yaw,
-+                ))
-+            }
-+            _ => None,
-+        }
-+    }
-+
-+    pub(in crate::game) fn position_mob_rider(&mut self, i: usize, index: &HashMap<u32, usize>) {
-+        let Some(v) = self.mobs[i].extra.mount else {
-+            return;
-+        };
-+        // Mods carrying a mob give it a seat on a player in vehicle-local
-+        // blocks. Rotate the offset with the view yaw and interpolate between
-+        // the player's previous and current positions like any other rider.
-+        if let Some(offset) = self.mobs[i].extra.riding_offset
-+            && let Some((at, previous, yaw, previous_yaw)) = self.player_passenger_frame(v)
-+        {
-+            let at = riders::seat(offset.map(f64::from), 0.0, at, yaw);
-+            let before = riders::seat(offset.map(f64::from), 0.0, previous, previous_yaw);
-+            let vehicle_box = Aabb::new(at, at);
-+            let m = &mut self.mobs[i];
-+            m.seated(v, 0.0, vehicle_box);
-+            m.position = at;
-+            m.previous = before;
-+            m.velocity = Vec3::ZERO;
-+            m.fall_distance = 0.0;
-+            m.on_ground = false;
-+            m.extra.passenger = true;
-+            m.ai.nav.stop();
-+            return;
-+        }
-         let Some(&j) = index.get(&v) else {
-             // Boats, minecarts, primed TNT and cushions seated their
-             // riders above, each in its own seat and from the
