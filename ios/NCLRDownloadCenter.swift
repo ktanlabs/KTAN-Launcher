@@ -1043,7 +1043,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
                 if let path = job.resumeDataPath { try? fileManager.removeItem(atPath: path) }
                 job.resumeDataPath = nil
                 let wait = Int(response.value(forHTTPHeaderField: "Retry-After") ?? "") ?? 0
-                retryLocked(job, reason: String(format: NCLRT("ui.mod.download.failed.http"), code), retryAfter: wait)
+                retryLocked(job, reason: String(format: NCLRT("ui.mod.download.failed.http"), String(describing: code)), retryAfter: wait)
                 return
             }
         }
