@@ -96,11 +96,149 @@ PROTOCOL_PATCH="$ROOT/patches/java-multiversion.patch"
 LAUNCH_PATCH="$ROOT/patches/nclr-ios-launch-diagnostics.patch"
 NAV_PATCH="$ROOT/patches/nclr-mob-navigation-mode.patch"
 TERRAIN_PATCH="$ROOT/patches/nclr-ios-terrain-memory.patch"
-TAP_PATCH="$ROOT/patches/nclr-tap-and-hold.patch"
+CONTROLS_PATCH="$ROOT/patches/nclr-custom-mob-controls.patch"
+PLACEMENT_PATCH="$ROOT/patches/nclr-placement-input.patch"
+TAG_PATCH="$ROOT/patches/nclr-block-tags.patch"
+RECOVERY_PATCH="$ROOT/patches/nclr-startup-recovery.patch"
+placement_applied=false
+controls_applied=false
 terrain_applied=false
-if [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH"; then
+COMPAT_PATCH="$ROOT/patches/nclr-legacy-waterlogging.patch"
+compat_applied=false
+POINTER_PATCH="$ROOT/patches/nclr-menu-pointer.patch"
+CHAT_PATCH="$ROOT/patches/nclr-chat-keyboard.patch"
+STACK_PATCH="$ROOT/patches/nclr-mobile-guest-stack.patch"
+SWITCHER_PATCH="$ROOT/patches/nclr-switcher-cycle.patch"
+BUDGET_PATCH="$ROOT/patches/nclr-wasm-call-budget.patch"
+MAIN_STACK_PATCH="$ROOT/patches/nclr-ios-main-stack.patch"
+CURSOR_PATCH="$ROOT/patches/nclr-virtual-cursor.patch"
+DIRECT_CURSOR_PATCH="$ROOT/patches/nclr-direct-touch-cursor.patch"
+KEYBINDS_PREVIEW_PATCH="$ROOT/patches/nclr-keybinds-touch-preview.patch"
+keybinds_preview_applied=false
+direct_cursor_applied=false
+cursor_applied=false
+main_stack_applied=false
+budget_applied=false
+switcher_applied=false
+stack_applied=false
+chat_applied=false
+pointer_applied=false
+if [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH" "$RECOVERY_PATCH" "$COMPAT_PATCH" "$POINTER_PATCH" "$CHAT_PATCH" "$STACK_PATCH" "$SWITCHER_PATCH" "$BUDGET_PATCH" "$MAIN_STACK_PATCH" "$CURSOR_PATCH" "$DIRECT_CURSOR_PATCH" "$KEYBINDS_PREVIEW_PATCH"; then
+    keybinds_preview_applied=true
+    direct_cursor_applied=true
+    cursor_applied=true
     terrain_applied=true
-    echo "All NCLR patches including iOS terrain memory limits already applied"
+    controls_applied=true
+    placement_applied=true
+    compat_applied=true
+    pointer_applied=true
+    chat_applied=true
+    stack_applied=true
+    switcher_applied=true
+    budget_applied=true
+    main_stack_applied=true
+elif [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH" "$RECOVERY_PATCH" "$COMPAT_PATCH" "$POINTER_PATCH" "$CHAT_PATCH" "$STACK_PATCH" "$SWITCHER_PATCH" "$BUDGET_PATCH" "$MAIN_STACK_PATCH" "$CURSOR_PATCH" "$DIRECT_CURSOR_PATCH"; then
+    direct_cursor_applied=true
+    cursor_applied=true
+    terrain_applied=true
+    controls_applied=true
+    placement_applied=true
+    compat_applied=true
+    pointer_applied=true
+    chat_applied=true
+    stack_applied=true
+    switcher_applied=true
+    budget_applied=true
+    main_stack_applied=true
+elif [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH" "$RECOVERY_PATCH" "$COMPAT_PATCH" "$POINTER_PATCH" "$CHAT_PATCH" "$STACK_PATCH" "$SWITCHER_PATCH" "$BUDGET_PATCH" "$MAIN_STACK_PATCH" "$CURSOR_PATCH"; then
+    cursor_applied=true
+    terrain_applied=true
+    controls_applied=true
+    placement_applied=true
+    compat_applied=true
+    pointer_applied=true
+    chat_applied=true
+    stack_applied=true
+    switcher_applied=true
+    budget_applied=true
+    main_stack_applied=true
+elif [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH" "$RECOVERY_PATCH" "$COMPAT_PATCH" "$POINTER_PATCH" "$CHAT_PATCH" "$STACK_PATCH" "$SWITCHER_PATCH" "$BUDGET_PATCH" "$MAIN_STACK_PATCH"; then
+    terrain_applied=true
+    controls_applied=true
+    placement_applied=true
+    compat_applied=true
+    pointer_applied=true
+    chat_applied=true
+    stack_applied=true
+    switcher_applied=true
+    budget_applied=true
+    main_stack_applied=true
+elif [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH" "$RECOVERY_PATCH" "$COMPAT_PATCH" "$POINTER_PATCH" "$CHAT_PATCH" "$STACK_PATCH" "$SWITCHER_PATCH" "$BUDGET_PATCH"; then
+    terrain_applied=true
+    controls_applied=true
+    placement_applied=true
+    compat_applied=true
+    pointer_applied=true
+    chat_applied=true
+    stack_applied=true
+    switcher_applied=true
+    budget_applied=true
+elif [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH" "$RECOVERY_PATCH" "$COMPAT_PATCH" "$POINTER_PATCH" "$CHAT_PATCH" "$STACK_PATCH" "$SWITCHER_PATCH"; then
+    terrain_applied=true
+    controls_applied=true
+    placement_applied=true
+    compat_applied=true
+    pointer_applied=true
+    chat_applied=true
+    stack_applied=true
+    switcher_applied=true
+elif [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH" "$RECOVERY_PATCH" "$COMPAT_PATCH" "$POINTER_PATCH" "$CHAT_PATCH" "$STACK_PATCH"; then
+    terrain_applied=true
+    controls_applied=true
+    placement_applied=true
+    compat_applied=true
+    pointer_applied=true
+    chat_applied=true
+    stack_applied=true
+elif [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH" "$RECOVERY_PATCH" "$COMPAT_PATCH" "$POINTER_PATCH" "$CHAT_PATCH"; then
+    terrain_applied=true
+    controls_applied=true
+    placement_applied=true
+    compat_applied=true
+    pointer_applied=true
+    chat_applied=true
+elif [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH" "$RECOVERY_PATCH" "$COMPAT_PATCH" "$POINTER_PATCH"; then
+    terrain_applied=true
+    controls_applied=true
+    placement_applied=true
+    compat_applied=true
+    pointer_applied=true
+elif [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH" "$RECOVERY_PATCH" "$COMPAT_PATCH"; then
+    terrain_applied=true
+    controls_applied=true
+    placement_applied=true
+    compat_applied=true
+elif [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH" "$RECOVERY_PATCH"; then
+    terrain_applied=true
+    controls_applied=true
+    placement_applied=true
+    echo "All NCLR patches including startup recovery already applied"
+elif [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH"; then
+    terrain_applied=true
+    controls_applied=true
+    placement_applied=true
+    echo "NCLR block tags already applied"
+elif [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH"; then
+    terrain_applied=true
+    controls_applied=true
+    placement_applied=true
+    echo "All NCLR patches including placement input already applied"
+elif [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH"; then
+    terrain_applied=true
+    controls_applied=true
+    echo "All NCLR patches including custom mob controls already applied"
+elif [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH"; then
+    terrain_applied=true
 elif [ "$fresh" = true ] || apply_horizon_patch --check "$ENGINE_PATCH" 2>/dev/null; then
     apply_horizon_patch "$ENGINE_PATCH"
     apply_horizon_patch "$PROTOCOL_PATCH"
@@ -129,9 +267,68 @@ fi
 if [ "$terrain_applied" = false ]; then
     apply_horizon_patch "$TERRAIN_PATCH"
 fi
-if apply_horizon_patch --check "$TAP_PATCH" 2>/dev/null; then
-    apply_horizon_patch "$TAP_PATCH"
-    echo "NCLR tap-and-hold touch controls patch applied"
+if [ "$controls_applied" = false ]; then
+    apply_horizon_patch "$CONTROLS_PATCH"
+fi
+
+if [ "$placement_applied" = false ]; then
+    apply_horizon_patch "$PLACEMENT_PATCH"
+fi
+
+if [ "$compat_applied" = false ]; then
+    for overlay in "$TAG_PATCH" "$RECOVERY_PATCH" "$COMPAT_PATCH"; do
+        if ! apply_horizon_patch --reverse --check "$overlay" 2>/dev/null; then
+            apply_horizon_patch "$overlay"
+        fi
+    done
+fi
+
+if [ "$pointer_applied" = false ]; then
+    apply_horizon_patch "$POINTER_PATCH"
+fi
+
+if [ "$chat_applied" = false ]; then
+    apply_horizon_patch "$CHAT_PATCH"
+fi
+
+if [ "$stack_applied" = false ]; then
+    apply_horizon_patch "$STACK_PATCH"
+fi
+
+if [ "$switcher_applied" = false ]; then
+    apply_horizon_patch "$SWITCHER_PATCH"
+fi
+
+if [ "$budget_applied" = false ]; then
+    apply_horizon_patch "$BUDGET_PATCH"
+fi
+
+if [ "$main_stack_applied" = false ]; then
+    apply_horizon_patch "$MAIN_STACK_PATCH"
+fi
+
+if [ "$cursor_applied" = false ]; then
+    apply_horizon_patch "$CURSOR_PATCH"
+fi
+
+if [ "$direct_cursor_applied" = false ]; then
+    apply_horizon_patch "$DIRECT_CURSOR_PATCH"
+fi
+
+if [ "$keybinds_preview_applied" = false ]; then
+    apply_horizon_patch "$KEYBINDS_PREVIEW_PATCH"
+fi
+
+# This overlay touches separate renderer files and can update an existing engine tree.
+VISIBILITY_PATCH="$ROOT/patches/nclr-terrain-visibility.patch"
+if ! apply_horizon_patch --reverse --check "$VISIBILITY_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$VISIBILITY_PATCH"
+fi
+
+# Mod API: a mob may ride a player, with a mod-chosen seat offset for carrying.
+PASSENGER_API_PATCH="$ROOT/patches/nclr-entity-passenger-api.patch"
+if ! apply_horizon_patch --reverse --check "$PASSENGER_API_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$PASSENGER_API_PATCH"
 fi
 
 # The two standalone source directories belong to the new protocol layer.

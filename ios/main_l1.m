@@ -1,5 +1,4 @@
 #import <UIKit/UIKit.h>
-#import "NCLRLocalization.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <ImageIO/ImageIO.h>
 #import "NCLRSidebar.h"
@@ -94,6 +93,7 @@ extern void horizon_ios_set_virtual_mouse_speed(double speed);
 extern uint32_t horizon_ios_take_touch_haptic(void);
 extern void horizon_ios_audio_output_changed(void);
 extern void horizon_ios_text_commit(const char *text);
+extern void horizon_ios_set_keyboard_frame(double top, double bottom, double safeTop, double safeBottom);
 extern void horizon_ios_set_text_input_hooks(void (*begin)(void), void (*end)(void));
 extern void horizon_ios_set_file_picker_hook(void (*hook)(uint64_t request, const char *destination, const char *extensions));
 extern void horizon_ios_file_picker_done(uint64_t request, int32_t copied);
@@ -165,7 +165,7 @@ void NCLRAssemblyProgress(int done, int total) {
     if (total <= 0) return;
     dispatch_async(dispatch_get_main_queue(), ^{
         NCLRResourcePreparer *preparer = NCLRResourcePreparer.shared;
-        NSString *line = [NSString stringWithFormat:NCLRT(@"ui.generating.resource.table.d.d"), done, total];
+        NSString *line = [NSString stringWithFormat:NCLRT(@"ui.genera.ing.resource.able.d"), done, total];
         preparer.lastLine = line;
         preparer.progressValue = 0.90f + 0.06f * ((float)done / (float)total);
         [[NSNotificationCenter defaultCenter] postNotificationName:NCLRPrepareProgressNotification
@@ -501,6 +501,34 @@ static void NCLRLog(NSString *format, ...) {
 /// `NCLRGameAudioActive` lets interruption recovery re-arm that session only
 /// while the game runs instead of waking a silent session up in the launcher.
 static BOOL NCLRGameAudioActive = NO;
+
+// Main queue only. Keep direct play until foreground return, engine exit or
+// UIKit expiration. The system determines the available background time.
+static UIBackgroundTaskIdentifier NCLRGameBackgroundTask;
+static NSUInteger NCLRGameBackgroundGeneration;
+
+static void NCLRFinishGameBackground(BOOL disconnect) {
+    UIBackgroundTaskIdentifier task = NCLRGameBackgroundTask;
+    NCLRGameBackgroundTask = UIBackgroundTaskInvalid;
+    ++NCLRGameBackgroundGeneration;
+    if (disconnect && nclr_direct_background) nclr_direct_background();
+    if (task != UIBackgroundTaskInvalid) {
+        [UIApplication.sharedApplication endBackgroundTask:task];
+    }
+}
+
+static void NCLRBeginGameBackground(void) {
+    if (NCLRGameBackgroundTask != UIBackgroundTaskInvalid) return;
+    NSUInteger generation = ++NCLRGameBackgroundGeneration;
+    dispatch_block_t expire = ^{
+        if (generation == NCLRGameBackgroundGeneration) NCLRFinishGameBackground(YES);
+    };
+    NCLRGameBackgroundTask = [UIApplication.sharedApplication
+        beginBackgroundTaskWithName:@"NCLR game session" expirationHandler:expire];
+    if (NCLRGameBackgroundTask == UIBackgroundTaskInvalid) {
+        expire();
+    }
+}
 
 static BOOL NCLRConfigureAudioSessionForMixing(void) {
     AVAudioSession *audio = AVAudioSession.sharedInstance;
@@ -1080,6 +1108,7 @@ static BOOL NCLRMouseInvertX = NO;
 static BOOL NCLRMouseInvertY = NO;
 static BOOL NCLRMouseSwapAxes = NO;
 static CGFloat NCLRMouseSensitivity = 1.5;
+static CGFloat NCLRVirtualSpeed = 1.0;
 typedef NS_ENUM(NSInteger, NCLRMouseCursorStyle) {
     NCLRMouseCursorDot,
     NCLRMouseCursorSystem,
@@ -2064,9 +2093,9 @@ static BOOL NCLRVirtualMouseActive(void) {
 
 - (NSString *)mouseDiagnostics {
     NSString *status = self.mouse.mouseInput.mouseMovedHandler ? NCLRT(@"ui.linked") :
-        (self.mouse ? NCLRT(@"ui.found.waiting.for.input.interface") : NCLRT(@"ui.no.device.found"));
-    NSString *routes[] = {NCLRT(@"ui.older.iphone.models"), @"iPhone UIKit", @"iPadOS", NCLRT(@"ui.default")};
-    return [NSString stringWithFormat:NCLRT(@"ui.enter.path.n.gamecontroller.assistive"),
+        (self.mouse ? NCLRT(@"ui.found.wai.ing.for.inpu") : NCLRT(@"ui.no.device.found"));
+    NSString *routes[] = {NCLRT(@"ui.older.iphone.models.2"), @"iPhone UIKit", @"iPadOS", NCLRT(@"ui.default")};
+    return [NSString stringWithFormat:NCLRT(@"ui.inpu.pa.h.n.gamecon"),
             routes[NCLRCurrentInputRoute()], status, UIAccessibilityIsAssistiveTouchRunning() ? NCLRT(@"ui.on") : NCLRT(@"ui.off")];
 }
 
@@ -3058,8 +3087,8 @@ static BOOL NCLRVirtualMouseActive(void) {
 - (NSString *)mouseDiagnostics {
     GCMouse *mouse = self.mouse ?: GCMouse.current ?: GCMouse.mice.firstObject;
     NSString *status = self.mouse.mouseInput.mouseMovedHandler ? NCLRT(@"ui.linked") :
-        (mouse ? NCLRT(@"ui.found.bind.after.entering.the") : NCLRT(@"ui.no.device.found"));
-    return [NSString stringWithFormat:NCLRT(@"ui.input.path.iphone.older.version"),
+        (mouse ? NCLRT(@"ui.found.bind.af.er.en") : NCLRT(@"ui.no.device.found"));
+    return [NSString stringWithFormat:NCLRT(@"ui.inpu.pa.h.iphone.older"),
             status, UIAccessibilityIsAssistiveTouchRunning() ? NCLRT(@"ui.on") : NCLRT(@"ui.off")];
 }
 
@@ -3512,7 +3541,13 @@ static NSString *NCLRModSwitchesPath(void) {
 #pragma mark - WASM memory
 
 static NSString *const kNCLRWasmMemoryMibKey = @"NCLRWasmMemoryMib";
-    static NSInteger const kNCLRWasmMemoryDefaultMib = 512;
+static NSString *const kNCLRGuestStackKey = @"NCLRGuestStackMiB";
+
+static NSInteger NCLRGuestStackMiB(void) {
+    NSInteger mib = [NSUserDefaults.standardUserDefaults integerForKey:kNCLRGuestStackKey];
+    return mib == 32 || mib == 128 ? mib : 64;
+}
+static NSInteger const kNCLRWasmMemoryDefaultMib = 1024;
 static NSInteger const kNCLRWasmMemoryStepMib = 256;
 static NSInteger const kNCLRWasmMemoryMinimumMib = 256;
 static NSInteger const kNCLRWasmMemoryMaximumMib = 4096;
@@ -3539,6 +3574,57 @@ static void NCLRWriteWasmMemoryCap(NSInteger mib) {
     }
     [lines addObject:[NSString stringWithFormat:@"wasm.memory_cap_mib:%ld", (long)mib]];
     [[lines componentsJoinedByString:@"\n"] writeToFile:path atomically:YES
+        encoding:NSUTF8StringEncoding error:nil];
+}
+
+// Keep the file authoritative so manually configured millisecond values survive launch.
+static NSString *const kNCLRCallBudgetKey = @"wasm.call_budget_ms";
+
+static NSArray<NSNumber *> *NCLRCallBudgetPresets(void) {
+    return @[@0, @500, @2000, @8000, @15000];
+}
+
+static BOOL NCLRCallBudgetLine(NSString *line, NSString **value) {
+    NSRange colon = [line rangeOfString:@":"];
+    if (colon.location == NSNotFound) return NO;
+    NSCharacterSet *ws = NSCharacterSet.whitespaceAndNewlineCharacterSet;
+    NSString *key = [[line substringToIndex:colon.location] stringByTrimmingCharactersInSet:ws];
+    if (![key isEqualToString:kNCLRCallBudgetKey]) return NO;
+    if (value) *value = [[line substringFromIndex:colon.location + 1] stringByTrimmingCharactersInSet:ws];
+    return YES;
+}
+
+static NSInteger NCLRReadCallBudget(void) {
+    NSString *text = [NSString stringWithContentsOfFile:NCLRModSwitchesPath()
+                                              encoding:NSUTF8StringEncoding error:nil];
+    NSInteger result = 0;
+    for (NSString *line in [text componentsSeparatedByString:@"\n"]) {
+        NSString *value = nil;
+        if (!NCLRCallBudgetLine(line, &value)) continue;
+        NSScanner *scanner = [NSScanner scannerWithString:value];
+        NSInteger ms = 0;
+        if ([scanner scanInteger:&ms] && scanner.isAtEnd && ms >= 1 && ms <= 60000) result = ms;
+    }
+    return result;
+}
+
+static NSString *NCLRCallBudgetLabel(NSInteger ms) {
+    return ms ? [NSString stringWithFormat:@"%ld ms", (long)ms] : NCLRT(@"ui.au.o.mode");
+}
+
+static BOOL NCLRSaveCallBudget(NSInteger ms) {
+    NSString *path = NCLRModSwitchesPath();
+    NSError *error = nil;
+    NSString *text = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:&error];
+    if (!text && !([error.domain isEqualToString:NSCocoaErrorDomain] && error.code == NSFileReadNoSuchFileError)) {
+        return NO;
+    }
+    NSMutableArray<NSString *> *lines = [NSMutableArray array];
+    for (NSString *line in [text componentsSeparatedByString:@"\n"]) {
+        if (!NCLRCallBudgetLine(line, NULL)) [lines addObject:line];
+    }
+    if (ms) [lines addObject:[NSString stringWithFormat:@"%@:%ld", kNCLRCallBudgetKey, (long)ms]];
+    return [[lines componentsJoinedByString:@"\n"] writeToFile:path atomically:YES
         encoding:NSUTF8StringEncoding error:nil];
 }
 
@@ -3594,7 +3680,7 @@ static void NCLRWriteModSwitch(NSString *identifier, BOOL enabled, BOOL remove) 
         NCLRHardwareInput.shared.running &&
         UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
     horizon_ios_set_virtual_mouse_mode(enabled ? 1 : 0);
-    horizon_ios_set_virtual_mouse_speed(NCLRMouseSensitivity);
+    horizon_ios_set_virtual_mouse_speed(NCLRVirtualSpeed);
 }
 
 - (void)refresh {
@@ -3909,9 +3995,11 @@ static NSData *NCLRReadMouseCursorPNG(NSURL *url) {
 @property (nonatomic, assign) BOOL mouseInvertY;
 @property (nonatomic, assign) BOOL mouseSwapAxes;
 @property (nonatomic, assign) CGFloat mouseSensitivity;
+@property (nonatomic, assign) CGFloat virtualMouseSpeed;
 @property (nonatomic, assign) CGFloat mouseLookSensitivity;
 @property (nonatomic, assign) NCLRMouseCursorStyle mouseCursorStyle;
 @property (nonatomic, assign) BOOL virtualMouse;
+@property (nonatomic, assign) BOOL showTouchCursor;
 + (instancetype)shared;
 - (void)save;
 @end
@@ -3932,6 +4020,8 @@ static NSData *NCLRReadMouseCursorPNG(NSURL *url) {
         preferences.mouseInvertY = NCLRInputFlag(json, @"mouseInvertY");
         preferences.mouseSwapAxes = NCLRInputFlag(json, @"mouseSwapAxes");
         preferences.mouseSensitivity = NCLRInputSensitivity(json, @"mouseSensitivity", 1.5, 0.5, 10.0);
+        preferences.virtualMouseSpeed = NCLRInputSensitivity(json, @"virtualMouseSpeed",
+            json[@"mouseSensitivity"] ? preferences.mouseSensitivity : 1.0, 0.5, 10.0);
         preferences.mouseLookSensitivity = NCLRInputSensitivity(json, @"mouseLookSensitivity", 1.0, 0.5, 10.0);
         preferences.mouseCursorStyle = NCLRUsesPhoneMouseCapture() ? NCLRMouseCursorDot : NCLRMouseCursorSystem;
         NSNumber *cursorStyle = stored[@"mouseCursorStyle"];
@@ -3940,6 +4030,7 @@ static NSData *NCLRReadMouseCursorPNG(NSURL *url) {
             && cursorStyle.integerValue <= NCLRMouseCursorCustom) {
             preferences.mouseCursorStyle = cursorStyle.integerValue;
         }
+        preferences.showTouchCursor = NCLRInputFlag(json, @"showTouchCursor");
         preferences.virtualMouse = NCLRInputFlag(json, @"virtualMouse") ||
             NCLRFlagFile(@"virtual-mouse.txt");
         [preferences updateMouseMirrors];
@@ -3953,6 +4044,7 @@ static NSData *NCLRReadMouseCursorPNG(NSURL *url) {
     NCLRMouseInvertY = self.mouseInvertY;
     NCLRMouseSwapAxes = self.mouseSwapAxes;
     NCLRMouseSensitivity = self.mouseSensitivity;
+    NCLRVirtualSpeed = self.virtualMouseSpeed;
     NCLRVirtualMouseMode = self.virtualMouse;
 }
 
@@ -3967,9 +4059,11 @@ static NSData *NCLRReadMouseCursorPNG(NSURL *url) {
         @"mouseInvertY": @(self.mouseInvertY),
         @"mouseSwapAxes": @(self.mouseSwapAxes),
         @"mouseSensitivity": @(self.mouseSensitivity),
+        @"virtualMouseSpeed": @(self.virtualMouseSpeed),
         @"mouseLookSensitivity": @(self.mouseLookSensitivity),
         @"mouseCursorStyle": @(self.mouseCursorStyle),
         @"virtualMouse": @(self.virtualMouse),
+        @"showTouchCursor": @(self.showTouchCursor),
     } forKey:NCLRHardwareInputPreference];
 }
 @end
@@ -4800,7 +4894,7 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 - (BOOL)importModAtURL:(NSURL *)url error:(NSString **)error {
     if (![url.pathExtension.lowercaseString isEqualToString:@"hmod"]) {
         if (error) {
-            *error = NCLRT(@"ui.horizon.only.loads.hmod.mods");
+            *error = NCLRT(@"ui.horizon.only.loads.hmod.mods.2");
         }
         return NO;
     }
@@ -4814,7 +4908,7 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
         [url stopAccessingSecurityScopedResource];
     }
     if (!ok && error) {
-        *error = copyError.localizedDescription ?: NCLRT(@"ui.unable.to.import.mod");
+        *error = copyError.localizedDescription ?: NCLRT(@"ui.unable.o.impor.mod");
     }
     if (ok) {
         [self reloadMods];
@@ -4925,11 +5019,6 @@ static NSDictionary *NCLRSkinWithId(NSString *identifier) {
     return nil;
 }
 
-static NSDictionary *NCLRActiveSkin(void) {
-    NSDictionary *skin = NCLRSkinWithId(NCLRString(NCLRSkinIndex()[@"active"]) ?: @"");
-    return skin ?: NCLRSkins().firstObject;
-}
-
 static NSString *NCLRSkinPath(NSDictionary *skin) {
     NSString *file = NCLRString(skin[@"file"]);
     if (file.length == 0) file = NCLRString(skin[@"id"]);
@@ -4995,21 +5084,6 @@ static void NCLRSetActiveSkin(NSString *identifier) {
     NCLRSaveSkinIndex(index);
 }
 
-static BOOL NCLRUpdateSkinVariant(NSString *identifier, BOOL slim) {
-    NSMutableDictionary *index = NCLRSkinIndex();
-    NSMutableArray *skins = index[@"skins"];
-    for (NSInteger position = 0; position < (NSInteger)skins.count; position++) {
-        if (![NCLRString(skins[position][@"id"]) isEqualToString:identifier]) continue;
-        NSMutableDictionary *skin = [skins[position] mutableCopy];
-        skin[@"variant"] = slim ? @"slim" : @"classic";
-        skins[position] = skin;
-        index[@"skins"] = skins;
-        NCLRSaveSkinIndex(index);
-        return YES;
-    }
-    return NO;
-}
-
 static NSString *NCLRStoredOfflineTexturePath(NSString *path) {
     NSString *library = [[NCLRDocuments() stringByAppendingPathComponent:@"skins"] stringByAppendingString:@"/"];
     NSString *normalized = path.stringByStandardizingPath;
@@ -5025,6 +5099,9 @@ static BOOL NCLRSaveOfflineProfile(NSDictionary *profile, NSString *skinPath, BO
     id json = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
     NSMutableDictionary *account = [json isKindOfClass:NSDictionary.class] ? [json mutableCopy]
         : [@{@"name": profile[@"name"], @"uuid": profile[@"uuid"]} mutableCopy];
+    // Renaming a profile keeps its file, UUID and active state.
+    account[@"name"] = profile[@"name"];
+    account[@"uuid"] = profile[@"uuid"];
     account[@"skin"] = NCLRStoredOfflineTexturePath(skinPath);
     if (profile[@"cape"]) account[@"cape"] = NCLRStoredOfflineTexturePath(NCLRString(profile[@"cape"]));
     account[@"slim"] = @(skinPath.length && slim);
@@ -5087,7 +5164,7 @@ static void NCLRFetchTexture(NSDictionary *entry, void (^completion)(UIImage *))
 static NSString *const NCLRSelectedAccountKey = @"NCLRSelectedAccount";
 static NSString *const NCLRAccountsKey = @"NCLRSavedOnlineAccounts";
 static NSString *NCLRMicrosoftRequiredMessage(void) {
-    return NCLRT(@"ui.please.log.in.with.the");
+    return NCLRT(@"ui.please.log.in.wi.h");
 }
 
 static NSString *NCLRAccountID(NSString *type, NSString *identifier) {
@@ -5311,7 +5388,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
 
 - (NSError *)accountChangedError {
     return [NSError errorWithDomain:NCLRAuthSessionErrorDomain code:NCLRAuthSessionErrorAccountChanged
-        userInfo:@{NSLocalizedDescriptionKey: NCLRT(@"ui.the.account.has.been.changed")}];
+        userInfo:@{NSLocalizedDescriptionKey: NCLRT(@"ui.the.accoun.has.been.changed")}];
 }
 
 - (NSError *)renewalErrorWithCode:(NCLRAuthSessionErrorCode)code message:(NSString *)message {
@@ -5343,7 +5420,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
     NSString *key = account[@"key"];
     if (![account[@"type"] isEqual:@"msa"] || key.length == 0) {
         completion(nil, [self renewalErrorWithCode:NCLRAuthSessionErrorAuthorizationRequired
-            message:NCLRT(@"ui.the.current.account.does.not")]);
+            message:NCLRT(@"ui.the.curren.accoun.does.no")]);
         return;
     }
     @synchronized (self.accountRefreshes) {
@@ -5366,7 +5443,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
         if (microsoftToken.length == 0 || NCLRTokenExpired(microsoftToken)) {
             [self completeRenewalFailure:key generation:generation error:[self renewalErrorWithCode:
                 NCLRAuthSessionErrorAuthorizationRequired
-                message:NCLRT(@"ui.the.saved.microsoft.renewal.credentials")]];
+                message:NCLRT(@"ui.the.saved.microsof.renewal.creden")]];
             return;
         }
         [self exchangeCachedMicrosoftToken:microsoftToken account:account generation:generation];
@@ -5380,13 +5457,13 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
         if (error) { [self completeRenewalFailure:key generation:generation error:error]; return; }
         if (result.microsoftAccessToken.length == 0) {
             [self completeRenewalFailure:key generation:generation error:[self renewalErrorWithCode:
-                NCLRAuthSessionErrorInvalidResponse message:NCLRT(@"ui.microsoft.s.renewal.response.is")]];
+                NCLRAuthSessionErrorInvalidResponse message:NCLRT(@"ui.microsof.s.renewal.response.is")]];
             return;
         }
         if (![self persistRenewalTokens:result account:account generation:generation]) {
             [self completeRenewalFailure:key generation:generation error:[self isAccountRefreshCurrent:key generation:generation]
                 ? [self renewalErrorWithCode:NCLRAuthSessionErrorServerOrNetwork
-                    message:NCLRT(@"ui.unable.to.save.renewal.credentials")] : [self accountChangedError]];
+                    message:NCLRT(@"ui.unable.o.save.renewal.creden")] : [self accountChangedError]];
             return;
         }
         [self exchangeCachedMicrosoftToken:result.microsoftAccessToken account:account generation:generation];
@@ -5422,12 +5499,12 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
                 error = [self accountChangedError];
             } else if (![result.uuid.lowercaseString isEqual:account[@"uuid"]]) {
                 error = [self renewalErrorWithCode:NCLRAuthSessionErrorAuthorizationRequired
-                    message:NCLRT(@"ui.after.renewal.another.minecraft.account")];
+                    message:NCLRT(@"ui.ano.her.minecraf.accoun.was")];
             } else if ([self storeSession:result refreshToken:result.refreshToken]) {
                 renewed = NCLRSavedOnlineAccounts()[key];
             } else {
                 error = [self renewalErrorWithCode:NCLRAuthSessionErrorServerOrNetwork
-                    message:NCLRT(@"ui.unable.to.save.login.credentials")];
+                    message:NCLRT(@"ui.unable.o.save.login.creden")];
             }
         }
         if (!error) {
@@ -5537,7 +5614,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
             NSDictionary *json = data.length > 0
                 ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
             if (![json isKindOfClass:[NSDictionary class]]) {
-                completion(nil, NCLRT(@"ui.the.login.server.returned.an"));
+                completion(nil, NCLRT(@"ui.the.login.server.re.urned"));
                 return;
             }
             completion(json, nil);
@@ -5553,11 +5630,11 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
                        presenter:(UIViewController *)presenter
                       completion:(NCLRAuthCompletion)completion {
     if (clientId.length == 0) {
-        completion(nil, nil, NCLRT(@"ui.azure.client.id.not.configured"));
+        completion(nil, nil, NCLRT(@"ui.azure.clien.id.no.configured"));
         return;
     }
     self.presenter = presenter;
-    [self reportProgress:0.08 status:NCLRT(@"ui.opening.microsoft.login.page")];
+    [self reportProgress:0.08 status:NCLRT(@"ui.opening.microsof.sign.in.page")];
     unsigned char random[48];
     arc4random_buf(random, sizeof(random));
     NSData *randomData = [NSData dataWithBytes:random length:sizeof(random)];
@@ -5610,7 +5687,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
             NSString *oauthError = query[@"error_description"] ?: query[@"error"];
             if (code.length == 0) {
                 dispatch_async(dispatch_get_main_queue(), ^{
-                    completion(nil, nil, oauthError ?: NCLRT(@"ui.the.login.page.did.not"));
+                    completion(nil, nil, oauthError ?: NCLRT(@"ui.the.login.page.did.no"));
                 });
                 return;
             }
@@ -5618,21 +5695,21 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
                 @"grant_type=authorization_code&client_id=%@&code=%@&redirect_uri=%@&code_verifier=%@&scope=%@",
                 clientId, code, @"nclr%3A%2F%2Fauth", verifier,
                 @"offline_access%20XboxLive.signin"];
-            [weakSelf reportProgress:0.35 status:NCLRT(@"ui.authorization.obtained.retrieving.token")];
+            [weakSelf reportProgress:0.35 status:NCLRT(@"ui.au.horiza.ion.ob.ained")];
             [weakSelf postForm:@"https://login.microsoftonline.com/consumers/oauth2/v2.0/token"
                         body:body
                   completion:^(NSDictionary *json, NSString *tokenError) {
                 NSString *access = NCLRString(json[@"access_token"]);
                 if (tokenError || access.length == 0) {
                     dispatch_async(dispatch_get_main_queue(), ^{
-                        completion(nil, nil, tokenError ?: NCLRString(json[@"error_description"]) ?: NCLRT(@"ui.failed.to.exchange.authorization.code"));
+                        completion(nil, nil, tokenError ?: NCLRString(json[@"error_description"]) ?: NCLRT(@"ui.failed.o.exchange.au.horiza"));
                     });
                     return;
                 }
                 NSString *refreshToken = NCLRString(json[@"refresh_token"]);
                 if (refreshToken.length == 0) {
                     dispatch_async(dispatch_get_main_queue(), ^{
-                        completion(nil, nil, NCLRT(@"ui.microsoft.did.not.return.renewal"));
+                        completion(nil, nil, NCLRT(@"ui.microsof.did.no.re.urn"));
                     });
                     return;
                 }
@@ -5646,7 +5723,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
     session.prefersEphemeralWebBrowserSession = NO;
     self.session = session;
     if (![session start]) {
-        completion(nil, nil, NCLRT(@"ui.unable.to.launch.the.system"));
+        completion(nil, nil, NCLRT(@"ui.unable.o.launch.he.sys"));
     }
 }
 
@@ -5654,7 +5731,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
                 presenter:(UIViewController *)presenter
                completion:(NCLRAuthCompletion)completion {
     if (clientId.length == 0) {
-        completion(nil, nil, NCLRT(@"ui.please.configure.the.azure.client"));
+        completion(nil, nil, NCLRT(@"ui.please.configure.he.azure.clien"));
         return;
     }
     __weak typeof(self) weakSelf = self;
@@ -5667,7 +5744,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
        completion:^(NSDictionary *json, NSString *error) {
         if (error || json[@"error"]) {
             dispatch_async(dispatch_get_main_queue(), ^{
-                completion(nil, nil, error ?: NCLRString(json[@"error_description"]) ?: NCLRT(@"ui.unable.to.start.login"));
+                completion(nil, nil, error ?: NCLRString(json[@"error_description"]) ?: NCLRT(@"ui.unable.o.s.ar.login"));
             });
             return;
         }
@@ -5678,21 +5755,21 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
         NSInteger interval = [json[@"interval"] integerValue];
         if (deviceCode.length == 0 || userCode.length == 0) {
             dispatch_async(dispatch_get_main_queue(), ^{
-                completion(nil, nil, NCLRT(@"ui.incomplete.device.code.response"));
+                completion(nil, nil, NCLRT(@"ui.incomple.e.device.code.response"));
             });
             return;
         }
         dispatch_async(dispatch_get_main_queue(), ^{
             UIAlertController *alert = [UIAlertController
-                alertControllerWithTitle:NCLRT(@"ui.sign.in.with.microsoft")
+                alertControllerWithTitle:NCLRT(@"ui.sign.in.wi.h.microsof")
                                  message:[NSString stringWithFormat:
-                                    NCLRT(@"ui.open.the.login.page.in"), userCode]
+                                    NCLRT(@"ui.open.he.login.page.in"), userCode]
                           preferredStyle:UIAlertControllerStyleAlert];
             [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.copy.code") style:UIAlertActionStyleDefault
                 handler:^(UIAlertAction *action) {
                     UIPasteboard.generalPasteboard.string = userCode;
                 }]];
-            [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.open.the.system.login.page") style:UIAlertActionStyleDefault
+            [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.open.he.sys.em.login") style:UIAlertActionStyleDefault
                 handler:^(UIAlertAction *action) {
                     UIPasteboard.generalPasteboard.string = userCode;
                     NSURL *url = verification.length > 0 ? [NSURL URLWithString:verification] : nil;
@@ -5736,7 +5813,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
             NSString *refreshToken = NCLRString(json[@"refresh_token"]);
             if (refreshToken.length == 0) {
                 dispatch_async(dispatch_get_main_queue(), ^{
-                    completion(nil, nil, NCLRT(@"ui.microsoft.did.not.return.renewal"));
+                    completion(nil, nil, NCLRT(@"ui.microsof.did.no.re.urn"));
                 });
                 return;
             }
@@ -5763,7 +5840,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
             });
             return;
         }
-        NSString *message = NCLRString(json[@"error_description"]) ?: code ?: NCLRT(@"ui.login.incomplete");
+        NSString *message = NCLRString(json[@"error_description"]) ?: code ?: NCLRT(@"ui.login.incomple.e");
         dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, nil, message); });
     }];
 }
@@ -5800,11 +5877,11 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
                  token:(NSString *)token
             completion:(void (^)(NSString *))completion {
     if (png.length == 0) {
-        completion(NCLRT(@"ui.skin.file.is.empty"));
+        completion(NCLRT(@"ui.skin.file.is.emp.y"));
         return;
     }
     if (token.length == 0 || NCLRTokenExpired(token)) {
-        completion(NCLRT(@"ui.please.log.in.to.your"));
+        completion(NCLRT(@"ui.please.log.in.o.your"));
         return;
     }
     NSString *boundary = [NSString stringWithFormat:@"NCLR-%@", NSUUID.UUID.UUIDString];
@@ -5823,7 +5900,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
             ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
         dispatch_async(dispatch_get_main_queue(), ^{
             if (error) {
-                completion(error.localizedDescription ?: NCLRT(@"ui.unable.to.connect.to.the"));
+                completion(error.localizedDescription ?: NCLRT(@"ui.unable.o.connec.o.minecraf"));
                 return;
             }
             if (status == 200 || status == 204) {
@@ -5841,12 +5918,12 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
 - (void)completeMicrosoftSession:(NCLRAuthSessionResult *)result refreshToken:(NSString *)refreshToken
                      completion:(NCLRAuthCompletion)completion {
     if (!result) {
-        completion(nil, nil, NCLRT(@"ui.unable.to.complete.microsoft.login"));
+        completion(nil, nil, NCLRT(@"ui.unable.o.comple.e.microsof"));
         return;
     }
     dispatch_async(dispatch_get_main_queue(), ^{
         if (![self storeSession:result refreshToken:refreshToken]) {
-            completion(nil, nil, NCLRT(@"ui.unable.to.save.microsoft.login"));
+            completion(nil, nil, NCLRT(@"ui.unable.o.save.microsof.login"));
             return;
         }
         NSDictionary *account = NCLRSavedOnlineAccounts()[NCLRAccountID(@"msa", result.uuid.lowercaseString)];
@@ -6109,7 +6186,7 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     self.opaque = NO;
     self.antialiasingMode = SCNAntialiasingModeNone;
     self.preferredFramesPerSecond = 30;
-    self.accessibilityLabel = NCLRT(@"ui.player.model.draggable.and.rotatable");
+    self.accessibilityLabel = NCLRT(@"ui.player.model.draggable.and.ro");
     self.isAccessibilityElement = YES;
     SCNNode *camera = [SCNNode node];
     camera.camera = [SCNCamera camera];
@@ -6199,6 +6276,10 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     if (cape) {
         SCNNode *cloth = [self boxWithAtlas:cape uv:CGPointZero size:SCNVector3Make(10,16,1)
               position:SCNVector3Make(0,-0.4,-3.0) atlasHeight:32 color:NCLRAccent()];
+        // The cape artwork faces away from the player (-Z), opposite the skin front.
+        NSMutableArray<SCNMaterial *> *faces = [cloth.geometry.materials mutableCopy];
+        [faces exchangeObjectAtIndex:0 withObjectAtIndex:2];
+        cloth.geometry.materials = faces;
         cloth.eulerAngles = SCNVector3Make(0.14,0,0);
     }
     [self updateSunlight];
@@ -6264,8 +6345,20 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
         fprintf(stderr, "NCLR engine start %s\n", NSDate.date.description.UTF8String);
         fflush(stderr);
     }
+    unsetenv("NCLR_SHOW_TOUCH_CURSOR");
+    unsetenv("NCLR_VIRTUAL_CURSOR_PNG");
+    unsetenv("NCLR_VIRTUAL_CURSOR_POINTS");
     unsetenv("NCLR_MENU_CURSOR_PNG");
     unsetenv("NCLR_MENU_CURSOR_SIZE_POINTS");
+    // The engine can switch back to a hardware pointer while a game is running.
+    BOOL directCursor = !input.virtualMouse && input.showTouchCursor;
+    if (directCursor) setenv("NCLR_SHOW_TOUCH_CURSOR", "1", 1);
+    NSURL *virtualCursor = (input.virtualMouse || directCursor) ? [NCLRLauncherPageContent virtualCursorURL] : nil;
+    if (virtualCursor) {
+        setenv("NCLR_VIRTUAL_CURSOR_PNG", virtualCursor.fileSystemRepresentation, 1);
+        NSString *points = @([NCLRLauncherPageContent virtualCursorPoints]).stringValue;
+        setenv("NCLR_VIRTUAL_CURSOR_POINTS", points.UTF8String, 1);
+    }
     BOOL padCursor = NCLRCurrentInputRoute() == NCLRInputRoutePad;
     if (padCursor) {
         // iPad draws the packaged menu pointer image at 22 points.
@@ -6316,7 +6409,12 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     id background = [NSNotificationCenter.defaultCenter
         addObserverForName:UIApplicationDidEnterBackgroundNotification
         object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
-            if (nclr_direct_background) nclr_direct_background();
+            NCLRBeginGameBackground();
+        }];
+    id foreground = [NSNotificationCenter.defaultCenter
+        addObserverForName:UIApplicationWillEnterForegroundNotification
+        object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+            NCLRFinishGameBackground(NO);
         }];
     NCLRLaunchProbeStart();
     // Pass the device size and estimated process limit before terrain workers start.
@@ -6325,14 +6423,8 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     double terrainLimit = terrainMemory.available_mb > 0.0
         ? terrainMemory.footprint_mb + terrainMemory.available_mb : 0.0;
     char physicalMiB[32], limitMiB[32];
-    // Keep iOS on the conservative terrain tier even on larger devices: the
-    // system's reported headroom is not reliable inside LiveContainer.
-    double physicalForBudget = NCLRLaunchProbePhysicalMB;
-    if (physicalForBudget <= 0.0 || physicalForBudget > 3072.0) physicalForBudget = 3072.0;
-    double limitForBudget = terrainLimit;
-    if (limitForBudget <= 0.0 || limitForBudget > 1800.0) limitForBudget = 1800.0;
-    snprintf(physicalMiB, sizeof physicalMiB, "%.0f", physicalForBudget);
-    snprintf(limitMiB, sizeof limitMiB, "%.0f", limitForBudget);
+    snprintf(physicalMiB, sizeof physicalMiB, "%.0f", NCLRLaunchProbePhysicalMB);
+    snprintf(limitMiB, sizeof limitMiB, "%.0f", terrainLimit);
     setenv("NCLR_PHYSICAL_MIB", physicalMiB, 1);
     setenv("NCLR_LIMIT_MIB", limitMiB, 1);
     int result = horizon_ios_run(resources.UTF8String, game.UTF8String);
@@ -6340,6 +6432,11 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     unsetenv("NCLR_LIMIT_MIB");
     NCLRLaunchProbeStop();
     [NSNotificationCenter.defaultCenter removeObserver:background];
+    [NSNotificationCenter.defaultCenter removeObserver:foreground];
+    NCLRFinishGameBackground(NO);
+    unsetenv("NCLR_SHOW_TOUCH_CURSOR");
+    unsetenv("NCLR_VIRTUAL_CURSOR_PNG");
+    unsetenv("NCLR_VIRTUAL_CURSOR_POINTS");
     unsetenv("NCLR_MENU_CURSOR_PNG");
     unsetenv("NCLR_MENU_CURSOR_SIZE_POINTS");
     unsetenv("HORIZON_IOS_TOUCH_CONTROLLER");
@@ -6582,7 +6679,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
 - (void)updateLaunchControlsAnimated:(BOOL)animated {
     NCLRResourcePreparer *preparer = NCLRResourcePreparer.shared;
     BOOL preparing = preparer.preparing;
-    NSString *title = self.checkingAccount ? NCLRT(@"ui.verifying.account") : NCLRT(@"ui.start.game");
+    NSString *title = self.checkingAccount ? NCLRT(@"ui.verifying.accoun") : NCLRT(@"ui.start.game");
     if (preparing) {
         title = preparer.cancelRequested ? NCLRT(@"ui.cancelling")
             : preparer.cancellable ? NCLRT(@"ui.downloading.game.resources") : NCLRT(@"ui.assembling.game.resources");
@@ -6597,7 +6694,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
 
 - (void)cancelLaunchPreparation {
     [NCLRResourcePreparer.shared cancel];
-    self.prepareStatus = NCLRT(@"ui.canceling.downloaded.resources.will.be");
+    self.prepareStatus = NCLRT(@"ui.canceling.downloaded.resources.will.be.2");
     [self updateLaunchControlsAnimated:YES];
 }
 
@@ -6613,7 +6710,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
 - (void)showLaunchError:(NSString *)message {
     self.prepareStatus = message;
     [self updateLaunchControlsAnimated:YES];
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.unable.to.start.the.game") message:message
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.unable.o.launch.he.game") message:message
                                                            preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.ok") style:UIAlertActionStyleDefault handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];
@@ -6622,16 +6719,13 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
 - (void)launchTapped {
     if (self.launchScheduled || NCLRHardwareGameActive ||
         NCLRResourcePreparer.shared.preparing || self.checkingAccount) return;
-    if (!NCLRLegacyTouchDispatch()) {
-        [self launchGameIfReady];
-        return;
-    }
-
-    // winit runs a nested main run loop. Enter it after UIKit finishes
-    // dispatching the launch tap so subsequent touches can be delivered.
+    // Unwind the SwiftUI button and UIKit gesture handlers before entering
+    // winit's nested run loop, including on hosts with a small main stack.
     self.launchScheduled = YES;
     [self updateLaunchControlsAnimated:NO];
-    NCLRLog(@"touch diag: launch scheduled dispatchDepth=%lu", (unsigned long)NCLRLegacyUIKitDispatchDepth);
+    if (NCLRLegacyTouchDispatch()) {
+        NCLRLog(@"touch diag: launch scheduled dispatchDepth=%lu", (unsigned long)NCLRLegacyUIKitDispatchDepth);
+    }
     CFRunLoopRef runLoop = CFRunLoopGetMain();
     CFRunLoopPerformBlock(runLoop, kCFRunLoopDefaultMode, ^{
         self.launchScheduled = NO;
@@ -6649,7 +6743,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     NSString *type = account[@"type"];
     BOOL microsoft = [type isEqual:@"msa"];
     if (!account) {
-        [self showAccountRequired:NCLRT(@"ui.please.add.and.select.a")];
+        [self showAccountRequired:NCLRT(@"ui.please.add.and.selec.a")];
         return;
     }
     if (!microsoft && !([type isEqual:@"offline"] ? auth.canUseOfflineAccounts : auth.canUseAlternativeAccounts)) {
@@ -6673,7 +6767,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
             if (![auth.selectedAccount[@"key"] isEqual:account[@"key"]]) return;
             account = renewed;
             if ([auth.uuid isEqual:account[@"uuid"]]) [auth loadMicrosoftAccount:account];
-            [self launchGameIfReady];
+            [self launchTapped];
         }];
         return;
     }
@@ -6700,9 +6794,9 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
                 ![NCLRReadAccountSecret(account[@"key"]) isEqual:token]) return;
             if (status == 401 || status == 403) {
                 NCLRWriteAccountSecret(account[@"key"], nil);
-                [self showAccountRequired:NCLRT(@"ui.third.party.login.has.expired")];
+                [self showAccountRequired:NCLRT(@"ui.third.par.y.login.has")];
             } else if (status != 204) {
-                [self showLaunchError:NCLRT(@"ui.unable.to.verify.the.third")];
+                [self showLaunchError:NCLRT(@"ui.unable.o.verify.he.hird")];
             } else {
                 self.validatedCommunityToken = token;
                 self.communityValidationTime = NSDate.date;
@@ -6721,7 +6815,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
         touchReady = [NCLRKeymap.shared saveWithError:&touchError];
     }
     if (!touchReady) {
-        [self showLaunchError:touchError.localizedDescription ?: NCLRT(@"ui.unable.to.save.the.touch")];
+        [self showLaunchError:touchError.localizedDescription ?: NCLRT(@"ui.unable.o.save.ouch.layou.2")];
         return;
     }
     // Do not create options.txt here. The engine tells a first launch from a
@@ -6733,6 +6827,9 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     NCLRCreateDirectory(game);
     // The engine reads the wasm memory limit from horizon-mods.txt when it loads mods.
     NCLRWriteWasmMemoryCap(NCLRWasmMemoryMib());
+    NSInteger guestStack = NCLRGuestStackMiB();
+    setenv("NCLR_GUEST_STACK_MIB", guestStack == 32 ? "32" : guestStack == 128 ? "128" : "64", 1);
+    NCLRLog(@"WASM guest stack=%ld MiB, worker stack=%ld MiB", (long)guestStack, (long)guestStack + 8);
     NSString *sessionPath = [NSTemporaryDirectory() stringByAppendingPathComponent:@"nclr-session.json"];
     setenv("HORIZON_HOME", game.UTF8String, 1);
     setenv("HORIZON_IOS_TOUCH_CONTROLLER", touchController.UTF8String, 1);
@@ -6764,7 +6861,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
         if (![sessionData writeToFile:sessionPath options:NSDataWritingAtomic | NSDataWritingFileProtectionCompleteUntilFirstUserAuthentication error:nil] ||
             ![files setAttributes:@{NSFilePosixPermissions: @0600} ofItemAtPath:sessionPath error:nil]) {
             [files removeItemAtPath:sessionPath error:nil];
-            [self showLaunchError:NCLRT(@"ui.unable.to.establish.a.game")];
+            [self showLaunchError:NCLRT(@"ui.unable.o.es.ablish.a")];
             return;
         }
         setenv("HORIZON_SESSION_FILE", sessionPath.UTF8String, 1);
@@ -6784,7 +6881,11 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     }
     int result = [NCLRGameLaunchCoordinator runFromWindow:self.view.window resources:resources
                                                  gameHome:game sessionPath:sessionPath];
-    if (result != 0) [self showLaunchError:NCLRT(@"ui.the.engine.did.not.accept")];
+    if (result == 5) {
+        [self showLaunchError:NCLRT(@"ui.unable.o.reserve.sufficien.s")];
+    } else if (result != 0) {
+        [self showLaunchError:NCLRT(@"ui.the.engine.did.no.accep")];
+    }
 }
 
 - (void)prepareProgress:(NSNotification *)note {
@@ -6794,7 +6895,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
 
 - (void)prepareFinished:(NSNotification *)note {
     [self renderLandscape:self.sceneViewport];
-    self.prepareStatus = [note.userInfo[@"status"] isEqual:NCLRT(@"ui.resource.preparation.complete")] ? nil : note.userInfo[@"status"];
+    self.prepareStatus = [note.userInfo[@"status"] isEqual:NCLRT(@"ui.resource.prepara.ion.comple.e")] ? nil : note.userInfo[@"status"];
     [self updateLaunchControlsAnimated:YES];
 }
 
@@ -6808,7 +6909,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     [[NCLRResourcePreparer shared] prepareWithProgress:nil completion:^(NSString *error) {
         if (!self.viewIfLoaded.window || [error isEqualToString:NCLRT(@"ui.download.cancelled")]) return;
         if (error.length > 0) {
-            UIAlertController *fail = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.resource.preparation.failed")
+            UIAlertController *fail = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.resource.prepara.ion.failed")
                                                                            message:error
                                                                     preferredStyle:UIAlertControllerStyleAlert];
             [fail addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.ok") style:UIAlertActionStyleDefault handler:nil]];
@@ -6832,7 +6933,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     [self hostPage:@"versions" values:@{
         @"rows": NCLRLauncherVersionRows(NO),
         @"progressVisible": @(preparer.preparing && !preparer.cancelRequested),
-        @"status": preparer.lastLine ?: NCLRT(@"ui.prepare.game.resources"), @"progress": @(preparer.progressValue),
+        @"status": preparer.lastLine ?: NCLRT(@"ui.preparing.game.resources"), @"progress": @(preparer.progressValue),
         @"cancelEnabled": @(preparer.cancellable && !preparer.cancelRequested),
     } action:^(NSString *action, NSDictionary *values) {
         if ([action isEqual:@"add"]) [weakSelf addVersion];
@@ -6847,7 +6948,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
 - (void)prepareProgress:(NSNotification *)note {
     NCLRResourcePreparer *preparer = NCLRResourcePreparer.shared;
     [self.pageContent updateValues:@{@"progressVisible": @YES,
-        @"status": note.userInfo[@"line"] ?: NCLRT(@"ui.prepare.game.resources"), @"progress": @(preparer.progressValue),
+        @"status": note.userInfo[@"line"] ?: NCLRT(@"ui.preparing.game.resources"), @"progress": @(preparer.progressValue),
         @"cancelEnabled": @(preparer.cancellable)}];
 }
 
@@ -6866,7 +6967,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
 
 - (void)addVersion {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.add.version")
-                                                                   message:NCLRT(@"ui.create.local.configuration.the.actual")
+                                                                   message:NCLRT(@"ui.crea.e.local.configura.ion")
                                                             preferredStyle:UIAlertControllerStyleAlert];
     [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
         field.placeholder = NCLRT(@"ui.name.e.g.fabric.26");
@@ -6911,7 +7012,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     __weak typeof(self) weakSelf = self;
     [self hostPage:@"mods" values:@{
         @"title": NCLRT(@"ui.mods"),
-        @"empty": NCLRT(@"ui.no.mods.yet.click.the"),
+        @"empty": NCLRT(@"ui.no.mods.ye.click.he"),
         @"refusals": NCLRWasmRefusalText() ?: @"",
         @"rows": [self modRows],
     } action:^(NSString *action, NSDictionary *values) {
@@ -6978,7 +7079,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
         mod.path, mod.size / 1024];
     if (mod.identifier.length) [details appendFormat:@"\nID：%@", mod.identifier];
     if (mod.versionMismatch) {
-        [details appendString:NCLRT(@"ui.n.n.this.mod.was")];
+        [details appendString:NCLRT(@"ui.n.n.this.mod.was.2")];
     }
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:mod.name
         message:details preferredStyle:UIAlertControllerStyleAlert];
@@ -6989,8 +7090,8 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
 - (void)confirmDeleteAtIndex:(NSInteger)index {
     if (index < 0 || index >= (NSInteger)NCLRStore.shared.mods.count) return;
     NCLRMod *mod = NCLRStore.shared.mods[index];
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.delete.module")
-        message:[NSString stringWithFormat:NCLRT(@"ui.n.removing.the.mod.may"), mod.name]
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.dele.e.module")
+        message:[NSString stringWithFormat:NCLRT(@"ui.n.removing.he.mod.may"), mod.name]
         preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.cancel") style:UIAlertActionStyleCancel handler:nil]];
     [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.delete") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
@@ -7068,7 +7169,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     __weak typeof(self) weakSelf = self;
     [self hostPage:@"pack" values:@{
         @"title": self.pageTitle ?: NCLRT(@"ui.file"),
-        @"empty": self.emptyText ?: NCLRT(@"ui.no.files.yet.click.the"),
+        @"empty": self.emptyText ?: NCLRT(@"ui.no.files.ye.click.he"),
         @"rows": [self packRows],
     } action:^(NSString *action, NSDictionary *values) {
         if ([action isEqual:@"import"]) [weakSelf importTapped];
@@ -7102,9 +7203,9 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     BOOL isDirectory = NO;
     [[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&isDirectory];
     NSString *impact = isDirectory
-        ? NCLRT(@"ui.this.folder.and.all.its")
-        : NCLRT(@"ui.this.local.file.will.be");
-    NSString *title = [NSString stringWithFormat:NCLRT(@"ui.delete.0"), self.pageTitle ?: NCLRT(@"ui.file")];
+        ? NCLRT(@"ui.this.folder.and.all.i")
+        : NCLRT(@"ui.this.local.file.will.be.2");
+    NSString *title = [NSString stringWithFormat:NCLRT(@"ui.dele.e.0"), self.pageTitle ?: NCLRT(@"ui.file")];
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:title
         message:[NSString stringWithFormat:@"%@\n%@", file, impact]
         preferredStyle:UIAlertControllerStyleAlert];
@@ -7116,7 +7217,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
         NSError *problem = nil;
         if (![NSFileManager.defaultManager removeItemAtPath:path error:&problem]) {
             UIAlertController *failure = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.delete.failed")
-                message:problem.localizedDescription ?: NCLRT(@"ui.file.could.not.be.deleted")
+                message:problem.localizedDescription ?: NCLRT(@"ui.file.could.no.be.dele")
                 preferredStyle:UIAlertControllerStyleAlert];
             [failure addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.ok") style:UIAlertActionStyleDefault handler:nil]];
             [controller presentViewController:failure animated:YES completion:nil];
@@ -7133,7 +7234,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     NSURL *url = urls.firstObject;
     if (url == nil || ![self acceptsURL:url]) {
         UIAlertController *alert = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.import.failed")
-                                                                       message:[NSString stringWithFormat:NCLRT(@"ui.only.these.formats.are.accepted"),
+                                                                       message:[NSString stringWithFormat:NCLRT(@"ui.only.hese.forma.s.are"),
                                                                                  [self.extensions componentsJoinedByString:@", "]]
                                                                 preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.ok") style:UIAlertActionStyleDefault handler:nil]];
@@ -7152,7 +7253,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     }
     if (!ok) {
         UIAlertController *alert = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.import.failed")
-                                                                       message:error.localizedDescription ?: NCLRT(@"ui.could.not.copy.file")
+                                                                       message:error.localizedDescription ?: NCLRT(@"ui.could.no.copy.file")
                                                                 preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.ok") style:UIAlertActionStyleDefault handler:nil]];
         [self presentViewController:alert animated:YES completion:nil];
@@ -7211,10 +7312,10 @@ static void NCLRCommunityRequest(NSString *api, NSString *action, NSDictionary *
 }
 
 static NSString *NCLRAccountKind(NSDictionary *account) {
-    if ([account[@"type"] isEqual:@"msa"]) return NCLRT(@"ui.genuine.microsoft.2");
+    if ([account[@"type"] isEqual:@"msa"]) return NCLRT(@"ui.genuine.microsof");
     if ([account[@"type"] isEqual:@"offline"]) return NCLRT(@"ui.offline.local");
     NSString *host = [NSURL URLWithString:account[@"api"]].host;
-    return host.length ? [NCLRT(@"ui.third.parties") stringByAppendingString:host] : NCLRT(@"ui.third.party");
+    return host.length ? [NCLRT(@"ui.third.par.ies") stringByAppendingString:host] : NCLRT(@"ui.third.party");
 }
 
 static NSURL *NCLRPreviewTextureURL(id value, BOOL microsoft) {
@@ -7251,9 +7352,9 @@ static void NCLRDownloadPreviewPNG(NSURL *url, void (^completion)(UIImage *)) {
     }] resume];
 }
 
-static void NCLRLoadAccountPreview(NSDictionary *account, NCLRAccountPreview display) {
+static void NCLRLoadAccountPreview(NSDictionary *account, BOOL usePlaceholder, NCLRAccountPreview display) {
     if (!account) { display(nil, nil, NO); return; }
-    UIImage *steve = [UIImage imageWithContentsOfFile:NCLROfflineSkinPath(nil) ?: @""];
+    UIImage *steve = usePlaceholder ? [UIImage imageWithContentsOfFile:NCLROfflineSkinPath(nil) ?: @""] : nil;
     if ([account[@"type"] isEqual:@"offline"]) {
         NSString *path = NCLROfflineSkinPath(account);
         UIImage *skin = [UIImage imageWithContentsOfFile:path ?: @""];
@@ -7268,7 +7369,7 @@ static void NCLRLoadAccountPreview(NSDictionary *account, NCLRAccountPreview dis
     UIImage *localCape = local ? [UIImage imageWithContentsOfFile:NCLRTextureCache(uuid, @"cape.png") ?: @""] : nil;
     NSDictionary *skinInfo = local ? NCLRActiveTexture(NCLRReadAppearance(uuid), @"skins") : nil;
     if (local && skinInfo) {
-        display(local, localCape, [skinInfo[@"variant"] isEqual:@"slim"]);
+        display(local, localCape, [NCLRString(skinInfo[@"variant"]).lowercaseString isEqual:@"slim"]);
         return;
     }
     NSDictionary *preview = [NCLRAccountPreviewCache() objectForKey:key];
@@ -7349,6 +7450,64 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
         accent:NCLRAccent() foreground:NCLRSidebarSelectedForeground() secondary:NCLRSidebarUnselectedForeground()];
 }
 
+// Crop a fixed home viewport around the grass anchor. The two layers share
+// the same scale so resizing the sheet keeps the player's feet on the island.
+@interface NCLRAccountScene : UIView
+@property (nonatomic, strong) UIImageView *island;
+@property (nonatomic, strong) NCLRPlayerStage *stage;
+@end
+
+@implementation NCLRAccountScene
+- (instancetype)initWithFrame:(CGRect)frame {
+    if (!(self = [super initWithFrame:frame])) return nil;
+    self.clipsToBounds = YES;
+    self.backgroundColor = [UIColor colorWithRed:0.55 green:0.79 blue:0.98 alpha:1];
+    _island = [UIImageView new];
+    _stage = [[NCLRPlayerStage alloc] initWithFrame:CGRectZero skyIsland:YES];
+    [self addSubview:_island];
+    [self addSubview:_stage];
+
+    static NSCache *cache;
+    static dispatch_queue_t queue;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        cache = [NSCache new];
+        cache.countLimit = 1;
+        queue = dispatch_queue_create("dev.nclr.account-island", DISPATCH_QUEUE_SERIAL);
+    });
+    NSString *jar = [NCLRDocuments() stringByAppendingPathComponent:@".nclr-cache/client.jar"];
+    NSDictionary *attrs = [NSFileManager.defaultManager attributesOfItemAtPath:jar error:nil];
+    NSString *key = [NSString stringWithFormat:@"%@:%@", attrs[NSFileSize], attrs[NSFileModificationDate]];
+    __weak UIImageView *target = _island;
+    dispatch_async(queue, ^{
+        @autoreleasepool {
+            UIImage *image = [cache objectForKey:key];
+            if (!image) {
+                CGImageRef scene = NCLRCreateSkyIsland(jar, 1600, 800, 320, 0, NO);
+                if (!scene) return;
+                image = [UIImage imageWithCGImage:scene];
+                CGImageRelease(scene);
+                [cache setObject:image forKey:key];
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{ target.image = image; });
+        }
+    });
+    return self;
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGFloat h = CGRectGetHeight(self.bounds), x = CGRectGetMidX(self.bounds);
+    CGFloat feet = h * 0.81, sceneHeight = h * 1.72;
+    // 320 px sidebar + 20% of the remaining 1280 px, in an 800 px tall image.
+    _island.frame = CGRectMake(x - 0.72 * sceneHeight, feet - 0.688 * sceneHeight,
+                               2 * sceneHeight, sceneHeight);
+    CGFloat playerHeight = 0.48 * sceneHeight;
+    _stage.frame = CGRectMake(x - 0.31 * playerHeight, feet - 0.886 * playerHeight,
+                              0.62 * playerHeight, playerHeight);
+}
+@end
+
 @interface NCLRAccountController : NCLRPageController <UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate>
 @property (nonatomic, copy) NSDictionary *detailAccount;
 @property (nonatomic, strong) NCLRAccountWardrobeController *wardrobe;
@@ -7362,6 +7521,10 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
 @property (nonatomic, copy) NSString *draftSkinName;
 @property (nonatomic, copy) NSString *draftCapeName;
 @property (nonatomic) BOOL draftSlim;
+@property (nonatomic, strong) NCLRAccountScene *editorScene;
+@property (nonatomic, copy) NSString *existingSkin;
+@property (nonatomic, copy) NSString *existingCape;
+@property (nonatomic) BOOL premiumSkinChanged;
 @property (nonatomic, copy) void (^premiumContinuation)(void);
 @property (nonatomic, copy) NSArray<NSDictionary *> *availableRoles;
 @property (nonatomic, copy) NSString *roleToken;
@@ -7445,7 +7608,7 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
     [accounts enumerateObjectsUsingBlock:^(NSDictionary *profile, NSUInteger index, BOOL *stop) {
         NSString *key = profile[@"key"];
         __weak NCLRPlayerStage *preview = entries[index][@"preview"];
-        NCLRLoadAccountPreview(profile, ^(UIImage *skin, UIImage *cape, BOOL slim) {
+        NCLRLoadAccountPreview(profile, YES, ^(UIImage *skin, UIImage *cape, BOOL slim) {
             NCLRPlayerStage *stage = preview;
             if (!stage) return;
             [stage showSkin:skin cape:cape slim:slim];
@@ -7464,6 +7627,10 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
 
 - (void)clearAccountFlow {
     self.detailAccount = nil;
+    self.editorScene = nil;
+    self.existingSkin = nil;
+    self.existingCape = nil;
+    self.premiumSkinChanged = NO;
     self.skinPicked = nil;
     self.premiumContinuation = nil;
     self.sheetPage = nil;
@@ -7529,53 +7696,67 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
 }
 
 - (void)createOfflineAccount {
-    self.draftSkin = nil;
-    self.draftCape = nil;
-    self.draftSkinName = nil;
-    self.draftCapeName = nil;
-    self.draftSlim = NO;
-    [self renderOfflineDraft];
-}
-
-- (void)renderOfflineDraft {
-    UIImage *skin = self.draftSkin ? [UIImage imageWithData:self.draftSkin] : nil;
-    [self showSheet:@"offline" values:@{
-        @"skin": self.draftSkinName ?: NCLRT(@"ui.steve"),
-        @"cape": self.draftCapeName ?: NCLRT(@"ui.none"), @"hasSkin": @(self.draftSkin != nil), @"hasCape": @(self.draftCape != nil),
-        @"slim": @(self.draftSlim), @"canEditModel": @(self.draftSkin && CGImageGetHeight(skin.CGImage) == 64),
-    }];
+    self.editorScene = [[NCLRAccountScene alloc] initWithFrame:CGRectZero];
+    [self renderEditor];
 }
 
 - (void)showSettingsForAccount:(NSDictionary *)profile {
     if (self.nativeAccountSheet) return;
     self.detailAccount = profile;
+    BOOL offline = [profile[@"type"] isEqual:@"offline"];
+    if (offline || [profile[@"type"] isEqual:@"msa"]) {
+        self.editorScene = [[NCLRAccountScene alloc] initWithFrame:CGRectZero];
+        if (offline) {
+            self.existingSkin = NCLRString(profile[@"skin"]);
+            self.existingCape = NCLRString(profile[@"cape"]);
+            self.draftSkinName = NCLRString(NCLRSkinWithId(self.existingSkin.lastPathComponent)[@"name"]);
+            self.draftSlim = self.existingSkin.length && [profile[@"slim"] boolValue];
+        } else {
+            __weak typeof(self) weakSelf = self;
+            __weak NCLRAccountScene *scene = self.editorScene;
+            NCLRLoadAccountPreview(profile, NO, ^(UIImage *skin, UIImage *cape, BOOL slim) {
+                typeof(self) owner = weakSelf;
+                if (!scene || owner.editorScene != scene) return;
+                owner.draftCape = cape ? UIImagePNGRepresentation(cape) : nil;
+                if (!owner.premiumSkinChanged) {
+                    owner.draftSkin = skin ? UIImagePNGRepresentation(skin) : nil;
+                    owner.draftSlim = slim;
+                }
+                if ([owner.sheetPage isEqual:@"settings"]) [owner renderSettings];
+            });
+        }
+    }
     [self renderSettings];
 }
 
 - (void)renderSettings {
+    if (!self.detailAccount) return;
+    if (self.editorScene) { [self renderEditor]; return; }
+    [self showSheet:@"settings" values:@{@"title": self.detailAccount[@"name"],
+                                         @"detail": NCLRAccountKind(self.detailAccount)}];
+}
+
+- (void)renderEditor {
     NSDictionary *profile = self.detailAccount;
-    if (!profile) return;
-    NSString *type = profile[@"type"];
-    BOOL offline = [type isEqual:@"offline"];
-    BOOL premium = [type isEqual:@"msa"];
+    BOOL premium = [profile[@"type"] isEqual:@"msa"];
     NSString *token = premium ? NCLRReadAccountSecret(profile[@"key"]) : nil;
-    BOOL canRenew = NCLRAuthCanRenewAccount(profile[@"key"]);
-    BOOL available = offline ? NCLRAuth.shared.canUseOfflineAccounts :
-        (token.length && !NCLRTokenExpired(token)) || canRenew;
-    NSString *custom = NCLRString(profile[@"skin"]);
-    NSDictionary *chosen = offline ? NCLRSkinWithId(custom.lastPathComponent) : NCLRActiveSkin();
-    BOOL slim = offline ? custom.length && [profile[@"slim"] boolValue] : NCLRSkinIsSlim(chosen);
-    NSString *skinName = offline && !custom.length ? NCLRT(@"ui.steve") : NCLRString(chosen[@"name"]) ?: NCLRT(@"ui.current.skin");
-    NSString *cape = NCLRString(profile[@"cape"]);
-    NSString *path = offline ? custom : NCLRSkinPath(chosen);
-    UIImage *chosenTexture = path.length ? [UIImage imageWithContentsOfFile:path] : nil;
-    BOOL modern = chosenTexture && CGImageGetHeight(chosenTexture.CGImage) == 64;
-    [self showSheet:@"settings" values:@{
-        @"title": profile[@"name"], @"detail": NCLRAccountKind(profile),
-        @"skin": skinName, @"cape": cape.length ? NCLRT(@"ui.cape.applied") : NCLRT(@"ui.none"),
-        @"editableSkin": @(offline || premium), @"canEdit": @(available), @"canEditModel": @(available && modern),
-        @"offline": @(offline), @"hasSkin": @(custom.length > 0), @"hasCape": @(cape.length > 0),
-        @"slim": @(slim),
+    BOOL available = premium ? ((token.length && !NCLRTokenExpired(token)) || NCLRAuthCanRenewAccount(profile[@"key"]))
+                             : NCLRAuth.shared.canUseOfflineAccounts;
+    UIImage *skin = self.draftSkin ? [UIImage imageWithData:self.draftSkin] :
+        (self.existingSkin.length ? [UIImage imageWithContentsOfFile:self.existingSkin] : nil);
+    UIImage *cape = self.draftCape ? [UIImage imageWithData:self.draftCape] :
+        (self.existingCape.length ? [UIImage imageWithContentsOfFile:self.existingCape] : nil);
+    BOOL modern = skin && CGImageGetHeight(skin.CGImage) == 64 && CGImageGetWidth(skin.CGImage) == 64;
+    BOOL hasSkin = self.draftSkin || self.existingSkin.length;
+    BOOL hasCape = self.draftCape || self.existingCape.length;
+    [self.editorScene.stage showSkin:skin cape:cape slim:modern && self.draftSlim];
+    [self showSheet:profile ? @"settings" : @"offline" values:@{
+        @"title": profile[@"name"] ?: @"", @"preview": self.editorScene,
+        @"premium": @(premium), @"offline": @(!premium), @"canEdit": @(available),
+        @"skin": self.draftSkinName ?: (hasSkin ? NCLRT(@"ui.current.skin") : (premium ? NCLRT(@"ui.accoun.skin") : NCLRT(@"ui.steve"))),
+        @"cape": self.draftCapeName ?: (hasCape ? NCLRT(@"ui.applied") : NCLRT(@"ui.none")),
+        @"hasSkin": @(hasSkin), @"hasCape": @(hasCape), @"canEditModel": @(modern),
+        @"slim": @(modern && self.draftSlim), @"changed": @(self.premiumSkinChanged)
     }];
 }
 
@@ -7590,23 +7771,25 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
         if ([self.sheetPage isEqual:@"settings"]) [self renderSettings];
     } else if ([action isEqual:@"microsoftStart"]) {
         [self loginMicrosoftThen:self.premiumContinuation];
-    } else if ([action isEqual:@"create"]) {
+    } else if ([action isEqual:@"applySkin"]) {
+        if ([self.detailAccount[@"type"] isEqual:@"msa"] && self.premiumSkinChanged) [self applyPremiumDraft];
+    } else if ([action isEqual:@"create"] || [action isEqual:@"saveOffline"]) {
         NSString *player = [NCLRString(values[@"player"]) stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
         if (!NCLRIsValidPlayerName(player)) {
-            [self showAccountMessage:NCLRT(@"ui.player.names.can.contain.1")];
+            [self showAccountMessage:NCLRT(@"ui.player.names.can.con.ain")];
             return;
         }
+        if (self.detailAccount && ![self.detailAccount[@"type"] isEqual:@"offline"]) return;
         [self authorizeOffline:YES then:^{
-            if ([weakSelf.sheetPage isEqual:@"required"]) [weakSelf renderOfflineDraft];
-            [weakSelf createOfflinePlayer:player skinData:weakSelf.draftSkin filename:weakSelf.draftSkinName
-                                      slim:weakSelf.draftSlim capeData:weakSelf.draftCape];
+            if ([weakSelf.sheetPage isEqual:@"required"]) [weakSelf renderEditor];
+            [weakSelf saveOfflineDraft:player];
         }];
     } else if ([action isEqual:@"communityStart"]) {
         NSString *api = NCLRCommunityAPI(NCLRString(values[@"api"]));
         NSString *name = [NCLRString(values[@"user"]) stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
         NSString *password = NCLRString(values[@"password"]);
-        if (!api) { [self showAccountMessage:NCLRT(@"ui.please.enter.a.valid.https")]; return; }
-        if (!name.length || !password.length) { [self showAccountMessage:NCLRT(@"ui.please.enter.the.username.and")]; return; }
+        if (!api) { [self showAccountMessage:NCLRT(@"ui.please.en.er.a.valid")]; return; }
+        if (!name.length || !password.length) { [self showAccountMessage:NCLRT(@"ui.please.en.er.he.accoun")]; return; }
         [self authorizeOffline:NO then:^{
             if ([weakSelf.sheetPage isEqual:@"required"]) [weakSelf showCommunityLogin:api];
             [weakSelf authenticateCommunity:api username:name password:password];
@@ -7620,89 +7803,87 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
     } else if ([action isEqual:@"relogin"]) [self reloginDetail];
     else if ([action isEqual:@"removeConfirmed"]) {
         if ([NCLRAuth.shared removeAccount:self.detailAccount]) { [self closeAccountFlow]; [self renderAccounts]; }
-        else [self showAccountMessage:NCLRT(@"ui.unable.to.remove.this.account")];
+        else [self showAccountMessage:NCLRT(@"ui.unable.o.remove.his.accoun")];
     } else {
         [self editSheetTexture:action values:values];
     }
 }
 
 - (void)editSheetTexture:(NSString *)action values:(NSDictionary *)values {
-    BOOL draft = [self.sheetPage isEqual:@"offline"];
+    BOOL premium = [self.detailAccount[@"type"] isEqual:@"msa"];
     BOOL cape = [action isEqual:@"pickCape"] || [action isEqual:@"clearCape"];
+    if (!self.editorScene || (premium && cape)) return;
+    [self.nativeAccountSheet showMessage:nil error:NO];
     __weak typeof(self) weakSelf = self;
     if ([action isEqual:@"pickSkin"] || [action isEqual:@"pickCape"]) {
         [self pickAccountTexture:^(NSData *data, NSString *name) {
             BOOL valid = NCLRSkinPngIsValid(data);
             NSUInteger height = valid ? CGImageGetHeight([UIImage imageWithData:data].CGImage) : 0;
             if (!valid || (cape && height != 32)) {
-                [weakSelf showAccountMessage:cape ? NCLRT(@"ui.the.cape.must.be.a") : NCLRT(@"ui.the.skin.must.be.a")];
+                [weakSelf showAccountMessage:cape ? NCLRT(@"ui.the.cape.mus.be.a") : NCLRT(@"ui.the.skin.mus.be.a")];
                 return;
             }
-            [weakSelf.nativeAccountSheet showMessage:nil error:NO];
-            if (!draft) {
-                if (cape) [weakSelf saveDetailCape:data]; else [weakSelf saveDetailSkin:data name:name];
+            if (cape) {
+                weakSelf.draftCape = data;
+                weakSelf.draftCapeName = name;
             } else {
-                if (cape) {
-                    weakSelf.draftCape = data;
-                    weakSelf.draftCapeName = name;
-                } else {
-                    weakSelf.draftSkin = data;
-                    weakSelf.draftSkinName = name;
-                    if (height == 32) weakSelf.draftSlim = NO;
-                }
-                [weakSelf renderOfflineDraft];
+                weakSelf.draftSkin = data;
+                weakSelf.draftSkinName = name;
+                weakSelf.premiumSkinChanged = premium;
+                if (height == 32) weakSelf.draftSlim = NO;
             }
+            [weakSelf renderEditor];
         }];
-    } else if ([action isEqual:@"clearSkin"] || [action isEqual:@"clearCape"]) {
-        if (!draft) {
-            if (cape) [self saveDetailCape:nil]; else [self updateOfflineSkinPath:nil slim:NO];
-        } else {
-            if (cape) { self.draftCape = nil; self.draftCapeName = nil; }
-            else { self.draftSkin = nil; self.draftSkinName = nil; self.draftSlim = NO; }
-            [self renderOfflineDraft];
-        }
+        return;
+    }
+    if (!premium && [action isEqual:@"clearSkin"]) {
+        self.draftSkin = nil;
+        self.existingSkin = nil;
+        self.draftSkinName = nil;
+        self.draftSlim = NO;
+    } else if (!premium && [action isEqual:@"clearCape"]) {
+        self.draftCape = nil;
+        self.existingCape = nil;
+        self.draftCapeName = nil;
     } else if ([action isEqual:@"model"]) {
-        BOOL slim = [values[@"slim"] boolValue];
-        if (draft) {
-            self.draftSlim = slim;
-            [self renderOfflineDraft];
-        } else if ([self.detailAccount[@"type"] isEqual:@"offline"]) {
-            [self updateOfflineSkinPath:self.detailAccount[@"skin"] slim:slim];
-        } else {
-            NSString *identifier = NCLRActiveSkin()[@"id"];
-            if (identifier.length && NCLRUpdateSkinVariant(identifier, slim)) [self applyActiveSkin];
-        }
-    }
+        self.draftSlim = [values[@"slim"] boolValue];
+        self.premiumSkinChanged = premium;
+    } else return;
+    [self renderEditor];
 }
 
-- (void)createOfflinePlayer:(NSString *)name skinData:(NSData *)data filename:(NSString *)filename
-                        slim:(BOOL)slim capeData:(NSData *)capeData {
-    NSDictionary *skin = data ? NCLRWriteImportedSkin(data, filename, slim) : nil;
-    NSDictionary *cape = capeData ? NCLRWriteImportedSkin(capeData, NCLRT(@"ui.cape"), NO) : nil;
-    if ((data && !skin) || (capeData && !cape) || ![self saveOfflineAccount:name skin:skin cape:NCLRSkinPath(cape)]) {
-        if (skin) [NSFileManager.defaultManager removeItemAtPath:NCLRSkinPath(skin) error:nil];
-        if (cape) [NSFileManager.defaultManager removeItemAtPath:NCLRSkinPath(cape) error:nil];
-        [self showAccountMessage:NCLRT(@"ui.unable.to.save.offline.account")];
-    }
-}
-
-- (BOOL)saveOfflineAccount:(NSString *)name skin:(NSDictionary *)skin cape:(NSString *)cape {
-    NSMutableDictionary *profile = nil;
+- (void)saveOfflineDraft:(NSString *)name {
     for (NSDictionary *entry in NCLROfflineProfiles()) {
-        if ([entry[@"name"] isEqual:name]) {
-            profile = [entry mutableCopy];
-            break;
+        if (![entry[@"file"] isEqual:self.detailAccount[@"file"]] &&
+            [entry[@"name"] caseInsensitiveCompare:name] == NSOrderedSame) {
+            [self showAccountMessage:NCLRT(@"ui.an.offline.accoun.wi.h")];
+            return;
         }
     }
+    NSMutableDictionary *profile = [self.detailAccount mutableCopy];
     if (!profile) {
-        profile = [@{@"name": name, @"uuid": NCLROfflineUUID(name),
+        profile = [@{@"uuid": NCLROfflineUUID(name),
                      @"file": [NSString stringWithFormat:@"nclr-%@.json", NSUUID.UUID.UUIDString.lowercaseString]} mutableCopy];
     }
-    profile[@"cape"] = cape ?: @"";
-    if (!NCLRSaveOfflineProfile(profile, NCLRSkinPath(skin), NCLRSkinIsSlim(skin))) return NO;
+    NSDictionary *skin = self.draftSkin ? NCLRWriteImportedSkin(self.draftSkin, self.draftSkinName, self.draftSlim) : nil;
+    NSDictionary *cape = self.draftCape ? NCLRWriteImportedSkin(self.draftCape, NCLRT(@"ui.cape"), NO) : nil;
+    profile[@"name"] = name;
+    profile[@"skin"] = NCLRSkinPath(skin) ?: self.existingSkin ?: @"";
+    profile[@"cape"] = NCLRSkinPath(cape) ?: self.existingCape ?: @"";
+    profile[@"slim"] = @(self.draftSlim);
+    if ((self.draftSkin && !skin) || (self.draftCape && !cape) ||
+        !NCLRSaveOfflineProfile(profile, profile[@"skin"], self.draftSlim)) {
+        if (skin) [NSFileManager.defaultManager removeItemAtPath:NCLRSkinPath(skin) error:nil];
+        if (cape) [NSFileManager.defaultManager removeItemAtPath:NCLRSkinPath(cape) error:nil];
+        [self showAccountMessage:NCLRT(@"ui.unable.o.save.offline.accoun")];
+        return;
+    }
     if (skin) NCLRRegisterImportedSkin(skin, NO);
-    [self activateAccount:NCLRTypedOfflineAccount(profile)];
-    return YES;
+    if (!self.detailAccount) { [self activateAccount:NCLRTypedOfflineAccount(profile)]; return; }
+    self.revealAccountKey = profile[@"key"];
+    [[NSNotificationCenter defaultCenter] postNotificationName:NCLRAvatarUpdatedNotification object:self];
+    [self renderAccounts];
+    [self closeAccountFlow];
 }
 
 - (void)activateAccount:(NSDictionary *)profile {
@@ -7752,7 +7933,7 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
 }
 
 - (void)authenticateCommunity:(NSString *)api username:(NSString *)username password:(NSString *)password {
-    [self showLoginProgress:NCLRT(@"ui.logging.in.to.third.party")];
+    [self showLoginProgress:NCLRT(@"ui.logging.in.o.hird.par")];
     NSString *clientToken = NSUUID.UUID.UUIDString.lowercaseString;
     NCLRCommunityRequest(api, @"authenticate", @{
         @"username": username, @"password": password, @"clientToken": clientToken,
@@ -7761,8 +7942,8 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
         [self hideLoginProgress];
         NSString *token = NCLRString(result[@"accessToken"]);
         if (status != 200 || !token.length) {
-            [self showAccountMessage:status == 401 || status == 403 ? NCLRT(@"ui.the.third.party.service.has")
-                                                                      : NCLRT(@"ui.the.third.party.service.failed")];
+            [self showAccountMessage:status == 401 || status == 403 ? NCLRT(@"ui.the.hird.par.y.service")
+                                                                      : NCLRT(@"ui.the.hird.par.y.service.3")];
             return;
         }
         NSDictionary *profile = [result[@"selectedProfile"] isKindOfClass:NSDictionary.class] ? result[@"selectedProfile"] : nil;
@@ -7783,7 +7964,7 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
             [titles addObject:name];
         }
         if (!roles.count) {
-            [self showAccountMessage:NCLRT(@"ui.this.third.party.account.does")];
+            [self showAccountMessage:NCLRT(@"ui.this.hird.par.y.accoun")];
             return;
         }
         self.availableRoles = roles;
@@ -7799,14 +7980,14 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
         [self showCommunityLogin:api];
         return;
     }
-    [self showLoginProgress:NCLRT(@"ui.linking.game.character")];
+    [self showLoginProgress:NCLRT(@"ui.linking.game.charac.er")];
     NCLRCommunityRequest(api, @"refresh", @{@"accessToken": token, @"clientToken": clientToken,
         @"selectedProfile": profile}, ^(NSInteger status, NSDictionary *result) {
         [self hideLoginProgress];
         NSDictionary *selected = [result[@"selectedProfile"] isKindOfClass:NSDictionary.class] ? result[@"selectedProfile"] : nil;
         NSString *fresh = NCLRString(result[@"accessToken"]);
         if (status != 200 || !fresh.length || ![NCLRCanonicalUUID(selected[@"id"]) isEqual:profile[@"id"]]) {
-            [self showAccountMessage:NCLRT(@"ui.the.third.party.service.cannot")];
+            [self showAccountMessage:NCLRT(@"ui.the.hird.par.y.service.2")];
             return;
         }
         [self saveCommunityAccount:api player:selected token:fresh];
@@ -7821,12 +8002,12 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
     NSString *name = NCLRString(player[@"name"]);
     NSString *uuid = NCLRCanonicalUUID(player[@"id"]);
     if (!NCLRIsValidPlayerName(name) || !uuid) {
-        [self showAccountMessage:NCLRT(@"ui.the.character.information.returned.by")];
+        [self showAccountMessage:NCLRT(@"ui.the.charac.er.informa.ion")];
         return;
     }
     NSString *key = NCLRAccountID(@"yggdrasil", [NSString stringWithFormat:@"%@|%@", api, uuid]);
     if (!NCLRWriteAccountSecret(key, token)) {
-        [self showAccountMessage:NCLRT(@"ui.unable.to.save.third.party")];
+        [self showAccountMessage:NCLRT(@"ui.unable.o.save.hird.par")];
         return;
     }
     NSDictionary *account = @{@"key": key, @"type": @"yggdrasil", @"name": name, @"uuid": uuid, @"api": api};
@@ -7846,90 +8027,34 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
     [presenter presentViewController:picker animated:YES completion:nil];
 }
 
-- (void)applyActiveSkin {
-    __block NSDictionary *account = self.detailAccount;
-    __weak NCLRAccountSheetController *settingsSheet = self.nativeAccountSheet;
-    NSDictionary *skin = NCLRActiveSkin();
-    NSString *path = NCLRSkinPath(skin);
-    NSData *png = path ? [NSData dataWithContentsOfFile:path] : nil;
-    if (png.length == 0) {
-        [self showSkinMessage:NCLRT(@"ui.import.a.skin.first.and")];
-        return;
-    }
-    [NCLRAuth.shared refreshAccount:account completion:^(NSDictionary *renewed, NSError *renewError) {
-        if (renewError) {
-            [self showSkinMessage:renewError.localizedDescription ?: NCLRT(@"ui.login.renewal.failed.please.log")];
+- (void)applyPremiumDraft {
+    NSData *png = self.draftSkin;
+    BOOL slim = self.draftSlim;
+    if (!NCLRSkinPngIsValid(png)) { [self showAccountMessage:NCLRT(@"ui.please.impor.he.skin.firs")]; return; }
+    NSDictionary *skin = NCLRWriteImportedSkin(png, self.draftSkinName ?: self.detailAccount[@"name"], slim);
+    if (!skin) { [self showAccountMessage:NCLRT(@"ui.unable.o.save.skin.file")]; return; }
+    [self showLoginProgress:NCLRT(@"ui.syncing.skin")];
+    void (^finish)(NSString *) = ^(NSString *error) {
+        [self hideLoginProgress];
+        if (error.length) {
+            [NSFileManager.defaultManager removeItemAtPath:NCLRSkinPath(skin) error:nil];
+            [self showAccountMessage:error];
             return;
         }
-        account = renewed;
-        [NCLRAuth.shared uploadSkinData:png variant:(NCLRSkinIsSlim(skin) ? @"slim" : @"classic")
-                                token:NCLRReadAccountSecret(account[@"key"]) completion:^(NSString *error) {
-            BOOL showingSettings = settingsSheet && settingsSheet == self.nativeAccountSheet &&
-                [self.sheetPage isEqual:@"settings"] && [self.detailAccount[@"key"] isEqual:account[@"key"]];
-            if (error.length > 0) {
-                if (showingSettings) [self showSkinMessage:error];
-                return;
-            }
-            NCLRCacheSkinForPremium(account[@"uuid"], skin);
-            [NCLRAccountPreviewCache() removeObjectForKey:account[@"key"]];
-            [[NSNotificationCenter defaultCenter] postNotificationName:NCLRAvatarUpdatedNotification object:self];
-            [self renderAccounts];
-            if (showingSettings) {
-                [self renderSettings];
-                [settingsSheet showMessage:NCLRT(@"ui.synced.to.microsoft.account") error:NO];
-            }
-        }];
+        NCLRRegisterImportedSkin(skin, YES);
+        NCLRCacheSkinForPremium(self.detailAccount[@"uuid"], skin);
+        [NCLRAccountPreviewCache() removeObjectForKey:self.detailAccount[@"key"]];
+        self.premiumSkinChanged = NO;
+        [[NSNotificationCenter defaultCenter] postNotificationName:NCLRAvatarUpdatedNotification object:self];
+        [self renderAccounts];
+        [self renderSettings];
+        [self.nativeAccountSheet showMessage:NCLRT(@"ui.synced.o.microsof.accoun") error:NO];
+    };
+    [NCLRAuth.shared refreshAccount:self.detailAccount completion:^(NSDictionary *renewed, NSError *error) {
+        if (error || !renewed) { finish(error.localizedDescription ?: NCLRT(@"ui.please.login.again")); return; }
+        [NCLRAuth.shared uploadSkinData:png variant:(slim ? @"slim" : @"classic")
+                                token:NCLRReadAccountSecret(renewed[@"key"]) completion:finish];
     }];
-}
-
-- (void)resetOfflineSkin {
-    [self updateOfflineSkinPath:nil slim:NO];
-}
-
-- (BOOL)updateOfflineSkinPath:(NSString *)path slim:(BOOL)slim {
-    if (!NCLRAuth.shared.canUseOfflineAccounts) {
-        [self showSkinMessage:NCLRMicrosoftRequiredMessage()];
-        return NO;
-    }
-    if (!NCLRSaveOfflineProfile(self.detailAccount, path, slim)) {
-        [self showSkinMessage:NCLRT(@"ui.unable.to.save.the.skin")];
-        return NO;
-    }
-    NSMutableDictionary *updated = [self.detailAccount mutableCopy];
-    updated[@"skin"] = path ?: @"";
-    updated[@"slim"] = @(slim);
-    self.detailAccount = updated;
-    [[NSNotificationCenter defaultCenter] postNotificationName:NCLRAvatarUpdatedNotification object:self];
-    [self renderAccounts];
-    [self renderSettings];
-    return YES;
-}
-
-- (void)saveDetailCape:(NSData *)data {
-    if (data && (!NCLRSkinPngIsValid(data) || CGImageGetHeight([UIImage imageWithData:data].CGImage) != 32)) {
-        [self showSkinMessage:NCLRT(@"ui.the.cape.must.be.a")];
-        return;
-    }
-    if (!NCLRAuth.shared.canUseOfflineAccounts) {
-        [self showSkinMessage:NCLRMicrosoftRequiredMessage()];
-        return;
-    }
-    NSDictionary *texture = data ? NCLRWriteImportedSkin(data, NCLRT(@"ui.cape"), NO) : nil;
-    NSString *path = NCLRSkinPath(texture);
-    NSMutableDictionary *profile = [self.detailAccount mutableCopy];
-    profile[@"cape"] = path ?: @"";
-    if ((data && !path) || !NCLRSaveOfflineProfile(profile, profile[@"skin"], [profile[@"slim"] boolValue])) {
-        if (path) [NSFileManager.defaultManager removeItemAtPath:path error:nil];
-        [self showSkinMessage:NCLRT(@"ui.unable.to.save.the.cape")];
-        return;
-    }
-    self.detailAccount = profile;
-    [self renderAccounts];
-    [self renderSettings];
-}
-
-- (void)showSkinMessage:(NSString *)message {
-    [self showAccountMessage:message];
 }
 
 - (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller {
@@ -7945,28 +8070,6 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
     NSData *data = [NSData dataWithContentsOfURL:url];
     if (scoped) [url stopAccessingSecurityScopedResource];
     completion(data, url.lastPathComponent.stringByDeletingPathExtension);
-}
-
-- (void)saveDetailSkin:(NSData *)data name:(NSString *)name {
-    if (!NCLRSkinPngIsValid(data)) {
-        [self showSkinMessage:NCLRT(@"ui.the.skin.must.be.a")];
-        return;
-    }
-    BOOL offline = [self.detailAccount[@"type"] isEqual:@"offline"];
-    BOOL previousSlim = offline ? [self.detailAccount[@"slim"] boolValue] : NCLRSkinIsSlim(NCLRActiveSkin());
-    BOOL slim = previousSlim && CGImageGetHeight([UIImage imageWithData:data].CGImage) == 64;
-    NSDictionary *skin = NCLRWriteImportedSkin(data, name, slim);
-    if (!skin) {
-        [self showSkinMessage:NCLRT(@"ui.unable.to.save.skin.file")];
-        return;
-    }
-    if (offline && ![self updateOfflineSkinPath:NCLRSkinPath(skin) slim:slim]) {
-        [NSFileManager.defaultManager removeItemAtPath:NCLRSkinPath(skin) error:nil];
-        return;
-    }
-    NCLRRegisterImportedSkin(skin, !offline);
-    if (offline) [self renderSettings];
-    else [self applyActiveSkin];
 }
 
 - (void)showLoginProgress:(NSString *)statusText {
@@ -7990,7 +8093,7 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
     NSDictionary *previous = auth.selectedAccount;
     if (NCLRStore.shared.clientId.length == 0) NCLRStore.shared.clientId = kNCLRDefaultClientID;
     __weak typeof(self) weakSelf = self;
-    [self showLoginProgress:NCLRT(@"ui.opening.microsoft.login.page")];
+    [self showLoginProgress:NCLRT(@"ui.opening.microsof.sign.in.page")];
     auth.progressHandler = ^(CGFloat fraction, NSString *status) {
         [weakSelf updateLoginProgress:fraction status:status];
     };
@@ -8062,6 +8165,7 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
 @property (nonatomic, copy) NSString *selectedKey;
 @property (nonatomic, assign) CGPoint dragStartCenter;
 @property (nonatomic, strong) NSLayoutConstraint *previewHeight;
+@property (nonatomic, strong) NSLayoutConstraint *previewTop;
 @property (nonatomic, strong) UIView *previewCard;
 @property (nonatomic, strong) UIButton *canvasClose;
 @property (nonatomic, strong) UIButton *undoTool;
@@ -8071,6 +8175,8 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
 @property (nonatomic, strong) UIStackView *editorWorkspace;
 @property (nonatomic, strong) UIView *editorInspector;
 @property (nonatomic, strong) NSLayoutConstraint *inspectorWidth;
+@property (nonatomic, strong) NSLayoutConstraint *stackedInspectorHeight;
+@property (nonatomic, strong) UIView *editorHeader;
 @property (nonatomic, strong) UILabel *canvasStatus;
 @property (nonatomic, assign) BOOL canvasFullscreen;
 @property (nonatomic, strong) NSMutableArray<NSDictionary *> *undoStack;
@@ -8160,12 +8266,6 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 - (void)viewDidLoad {
     [super viewDidLoad];
     NCLRInputPreferences *preferences = NCLRInputPreferences.shared;
-    NSArray<NSString *> *languages = NCLRSupportedLanguages();
-    UISegmentedControl *language = [self segments:@[NCLRLanguageDisplayName(languages[0]), NCLRLanguageDisplayName(languages[1])]
-                                    index:[languages indexOfObject:NCLRCurrentLanguage()]
-                                   action:@selector(languageChanged:)];
-    language.accessibilityLabel = NCLRT(@"ui.language");
-    language.accessibilityIdentifier = @"nclr.settings.language";
     UISegmentedControl *theme = [self segments:@[NCLRT(@"ui.follow.system"), NCLRT(@"ui.dark"), NCLRT(@"ui.light")] index:NCLRThemeModeValue
                                          action:@selector(themeChanged:)];
     BOOL mirror = NCLRResourceMirrorEnabled();
@@ -8175,17 +8275,29 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     source.accessibilityIdentifier = @"nclr.settings.downloadSource";
     NSInteger concurrency = NCLRResourceDownloadConcurrency();
     UISlider *downloadConcurrency = [self sliderWithMinimum:1 maximum:64 value:concurrency
-        label:NCLRT(@"ui.number.of.concurrent.resource.downloads") action:@selector(downloadConcurrencyChanged:)];
+        label:NCLRT(@"ui.number.of.concurren.resource.downloads") action:@selector(downloadConcurrencyChanged:)];
     downloadConcurrency.accessibilityValue = [NSString stringWithFormat:@"%ld", (long)concurrency];
     NSInteger memory = NCLRWasmMemoryMib();
     UISlider *wasm = [self sliderWithMinimum:kNCLRWasmMemoryMinimumMib maximum:kNCLRWasmMemoryMaximumMib
-        value:memory label:NCLRT(@"ui.wasm.module.memory.limit") action:@selector(wasmMemoryChanged:)];
+        value:memory label:NCLRT(@"ui.wasm.module.memory.limi") action:@selector(wasmMemoryChanged:)];
     wasm.accessibilityValue = [NSString stringWithFormat:@"%ld MB", (long)memory];
+    NSInteger stackMiB = NCLRGuestStackMiB();
+    UISegmentedControl *guestStack = [self segments:@[NCLRT(@"ui.low.memory"), NCLRT(@"ui.balance"), NCLRT(@"ui.highly.compa.ible")]
+        index:(stackMiB == 32 ? 0 : stackMiB == 128 ? 2 : 1) action:@selector(guestStackChanged:)];
+    guestStack.accessibilityLabel = NCLRT(@"ui.wasm.module.execu.ion.s");
+    guestStack.accessibilityIdentifier = @"nclr.settings.guestStack";
+    NSInteger budget = NCLRReadCallBudget();
+    NSUInteger budgetIndex = [NCLRCallBudgetPresets() indexOfObject:@(budget)];
+    UISegmentedControl *callBudget = [self segments:@[NCLRT(@"ui.au.o.mode"), NCLRT(@"ui.0.5.seconds"), NCLRT(@"ui.2.seconds"), NCLRT(@"ui.8.sec"), NCLRT(@"ui.15.second")]
+        index:(budgetIndex == NSNotFound ? UISegmentedControlNoSegment : (NSInteger)budgetIndex)
+        action:@selector(callBudgetChanged:)];
+    callBudget.accessibilityLabel = NCLRT(@"ui.wasm.module.single.invoca.ion");
+    callBudget.accessibilityIdentifier = @"nclr.settings.callBudget";
 
     UISwitch *motion = [[UISwitch alloc] init];
     motion.on = NCLRPageTransitionBlurEnabled();
     motion.onTintColor = NCLRAccent();
-    motion.accessibilityLabel = NCLRT(@"ui.page.transition.blur.effect");
+    motion.accessibilityLabel = NCLRT(@"ui.page.transi.ion.blur.effec");
     [motion addTarget:self action:@selector(pageBlurChanged:) forControlEvents:UIControlEventValueChanged];
 
     UISwitch *moreVersions = [[UISwitch alloc] init];
@@ -8204,18 +8316,17 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     [gyroEnabled addTarget:self action:@selector(gyroToggled:) forControlEvents:UIControlEventValueChanged];
     BOOL gyroControlsEnabled = gyroAvailable && gyroEnabled.on;
     self.gyroSlider = [self sliderWithMinimum:.25 maximum:2.5 value:preferences.gyroSensitivity
-        label:NCLRT(@"ui.gyroscope.sensitivity") action:@selector(gyroSensitivityChanged:)];
+        label:NCLRT(@"ui.gyroscope.sensi.ivi.y") action:@selector(gyroSensitivityChanged:)];
     self.gyroSlider.enabled = gyroControlsEnabled;
-    self.gyroInvertXSwitch = [self gyroAxisSwitch:preferences.gyroInvertX label:NCLRT(@"ui.invert.x.axis.left.right") enabled:gyroControlsEnabled];
-    self.gyroInvertYSwitch = [self gyroAxisSwitch:preferences.gyroInvertY label:NCLRT(@"ui.invert.y.axis.up.and") enabled:gyroControlsEnabled];
+    self.gyroInvertXSwitch = [self gyroAxisSwitch:preferences.gyroInvertX label:NCLRT(@"ui.inver.x.axis.lef.righ") enabled:gyroControlsEnabled];
+    self.gyroInvertYSwitch = [self gyroAxisSwitch:preferences.gyroInvertY label:NCLRT(@"ui.inver.y.axis.up.and") enabled:gyroControlsEnabled];
 
     self.mouseLookSensitivitySlider = [self sliderWithMinimum:0.5 maximum:10 value:preferences.mouseLookSensitivity
-        label:NCLRT(@"ui.external.mouse.view.sensitivity.multiplier") action:@selector(mouseLookSensitivityChanged:)];
+        label:NCLRT(@"ui.ex.ernal.mouse.view.sensi") action:@selector(mouseLookSensitivityChanged:)];
 
-    NSString *bundleVersion = [NSBundle mainBundle].infoDictionary[@"NCLRVersionName"] ?: @"V2.0.1";
+    NSString *bundleVersion = [NSBundle mainBundle].infoDictionary[@"NCLRVersionName"] ?: @"V2.0.5";
     __weak typeof(self) weakSelf = self;
     [self hostPage:@"settings" values:@{
-        @"language": language,
         @"theme": theme, @"source": source, @"downloadConcurrency": downloadConcurrency, @"wasm": wasm, @"motion": motion,
         @"moreServerVersions": moreVersions,
         @"gyroEnabled": gyroEnabled, @"gyro": self.gyroSlider,
@@ -8224,9 +8335,12 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         @"mouseLookSensitivityValue": [NSString stringWithFormat:@"%.2f×", self.mouseLookSensitivitySlider.value],
         @"concurrencyValue": [NSString stringWithFormat:NCLRT(@"ui.ld.road.s"), (long)concurrency],
         @"wasmValue": wasm.accessibilityValue,
+        @"guestStack": guestStack,
+        @"callBudget": callBudget, @"callBudgetValue": NCLRCallBudgetLabel(budget),
+        @"guestStackValue": [NSString stringWithFormat:@"%ld MiB", (long)stackMiB],
         @"gyroValue": [NSString stringWithFormat:@"%.2f×", self.gyroSlider.value],
         @"diagnostics": self.lastMouseDiagnostics ?: @"",
-        @"about": [NSString stringWithFormat:NCLRT(@"ui.ktan.launcher.nby.zrxmaxlnx.and"), bundleVersion],
+        @"about": [NSString stringWithFormat:NCLRT(@"ui.ktan.launcher.nby.zrxmaxlnx.and.2"), bundleVersion],
     } action:^(NSString *action, NSDictionary *unused) {
         if ([action isEqual:@"editBackground"]) [weakSelf editLauncherBackground];
         else if ([action isEqual:@"clear"]) [weakSelf clearData];
@@ -8326,6 +8440,28 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     [self.pageContent updateValues:@{@"concurrencyValue": [NSString stringWithFormat:NCLRT(@"ui.ld.road.s"), (long)value]}];
 }
 
+- (void)callBudgetChanged:(UISegmentedControl *)sender {
+    NSArray<NSNumber *> *presets = NCLRCallBudgetPresets();
+    NSInteger index = sender.selectedSegmentIndex;
+    if (index < 0 || (NSUInteger)index >= presets.count) return;
+    NSInteger ms = presets[index].integerValue;
+    if (!NCLRSaveCallBudget(ms)) {
+        NSUInteger previous = [presets indexOfObject:@(NCLRReadCallBudget())];
+        sender.selectedSegmentIndex = previous == NSNotFound ? UISegmentedControlNoSegment : (NSInteger)previous;
+        [self.pageContent updateValues:@{@"callBudgetValue": NCLRT(@"ui.failed.o.save")}];
+        return;
+    }
+    [self.pageContent updateValues:@{@"callBudgetValue": NCLRCallBudgetLabel(ms)}];
+}
+
+- (void)guestStackChanged:(UISegmentedControl *)sender {
+    NSInteger index = sender.selectedSegmentIndex;
+    if (index < 0 || index > 2) return;
+    NSInteger mib = 32 << index;
+    [NSUserDefaults.standardUserDefaults setInteger:mib forKey:kNCLRGuestStackKey];
+    [self.pageContent updateValues:@{@"guestStackValue": [NSString stringWithFormat:@"%ld MiB", (long)mib]}];
+}
+
 - (void)wasmMemoryChanged:(UISlider *)sender {
     NSInteger value = (NSInteger)lroundf(sender.value / (float)kNCLRWasmMemoryStepMib) * kNCLRWasmMemoryStepMib;
     value = MAX(kNCLRWasmMemoryMinimumMib, MIN(kNCLRWasmMemoryMaximumMib, value));
@@ -8334,13 +8470,6 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     NCLRWriteWasmMemoryCap(value);
     sender.accessibilityValue = [NSString stringWithFormat:@"%ld MB", (long)value];
     [self.pageContent updateValues:@{@"wasmValue": [NSString stringWithFormat:@"%ld MB", (long)value]}];
-}
-
-- (void)languageChanged:(UISegmentedControl *)control {
-    NSArray<NSString *> *languages = NCLRSupportedLanguages();
-    NSInteger index = control.selectedSegmentIndex;
-    if (index < 0 || index >= (NSInteger)languages.count) return;
-    NCLRSetLanguage(languages[index]);
 }
 
 - (void)themeChanged:(UISegmentedControl *)control {
@@ -8358,8 +8487,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 }
 
 - (void)clearData {
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.clear.local.data")
-                                                                   message:NCLRT(@"ui.the.launcher.configuration.version.configu")
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.clear.local.da.a")
+                                                                   message:NCLRT(@"ui.the.launcher.configura.ion.version")
                                                             preferredStyle:UIAlertControllerStyleActionSheet];
     [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.cancel") style:UIAlertActionStyleCancel handler:nil]];
     [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.clear") style:UIAlertActionStyleDestructive
@@ -8419,8 +8548,6 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = NCLRColor(0.02, 0.02, 0.02, 1.0);
-    self.scroll.delaysContentTouches = NO;
-    self.scroll.canCancelContentTouches = YES;
     self.keyButtons = [NSMutableArray array];
     self.visibilitySwitches = [NSMutableDictionary dictionary];
     self.previewButtons = [NSMutableDictionary dictionary];
@@ -8428,14 +8555,11 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.redoStack = [NSMutableArray array];
     [self setupPage];
     self.view.backgroundColor = NCLRCanvas();
-    self.stack.spacing = 12;
-    UILabel *title = [self label:NCLRT(@"ui.touch.editor") size:28.0 weight:UIFontWeightBold
-                            color:NCLRColor(1.0, 1.0, 1.0, 1.0)];
-    title.accessibilityTraits |= UIAccessibilityTraitHeader;
-    [self.stack addArrangedSubview:title];
+    self.scroll.delaysContentTouches = NO;
+    self.stack.spacing = 8;
 
     UIView *menu = [self card];
-    self.menuToggle = [self button:NCLRT(@"ui.touch.settings.3") action:@selector(toggleMenu) primary:NO];
+    self.menuToggle = [self button:NCLRT(@"ui.touch.se.ings.2") action:@selector(toggleMenu) primary:NO];
     self.menuToggle.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
     self.menuToggle.titleLabel.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightSemibold];
     self.sizePresetControl = [[UISegmentedControl alloc] initWithItems:@[NCLRT(@"ui.small"), NCLRT(@"ui.standard"), NCLRT(@"ui.large")]];
@@ -8466,7 +8590,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     [self.sizeValue.widthAnchor constraintEqualToConstant:48.0].active = YES;
 
     self.modeControl = [[UISegmentedControl alloc] initWithItems:
-        @[NCLRT(@"ui.joystick.crosshair"), NCLRT(@"ui.joystick.touch.control"), NCLRT(@"ui.d.pad.touch.control"), NCLRT(@"ui.directional.pad.crosshair")]];
+        @[NCLRT(@"ui.joys.ick.crosshair"), NCLRT(@"ui.joys.ick.touch.con.rol"), NCLRT(@"ui.d.pad.touch.con.rol"), NCLRT(@"ui.direc.ional.pad.crosshair")]];
     NSInteger modeIndex = [@[@"crosshair", @"tap", @"dpad"] indexOfObject:NCLRKeymap.shared.touchMode];
     if (modeIndex == 2 && NCLRKeymap.shared.splitControls) {
         modeIndex = 3;
@@ -8510,7 +8634,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     sprintRow.axis = UILayoutConstraintAxisHorizontal;
     sprintRow.alignment = UIStackViewAlignmentCenter;
 
-    UILabel *sensitivityLabel = [self label:NCLRT(@"ui.view.sensitivity") size:12.0 weight:UIFontWeightSemibold
+    UILabel *sensitivityLabel = [self label:NCLRT(@"ui.view.sensi.ivi.y") size:12.0 weight:UIFontWeightSemibold
                                       color:NCLRColor(0.94, 0.94, 0.94, 1.0)];
     self.sensitivitySlider = [[UISlider alloc] init];
     self.sensitivitySlider.minimumValue = 0.5f;
@@ -8549,7 +8673,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     deadzoneRow.alignment = UIStackViewAlignmentCenter;
     [self.deadzoneValue.widthAnchor constraintEqualToConstant:44.0].active = YES;
 
-    UILabel *sprintButtonLabel = [self label:NCLRT(@"ui.show.sprint.key") size:12.0 weight:UIFontWeightSemibold
+    UILabel *sprintButtonLabel = [self label:NCLRT(@"ui.show.sprin.key") size:12.0 weight:UIFontWeightSemibold
                                         color:NCLRColor(0.94, 0.94, 0.94, 1.0)];
     self.sprintButtonSwitch = [[UISwitch alloc] init];
     self.sprintButtonSwitch.on = NCLRKeymap.shared.sprintButton;
@@ -8622,16 +8746,18 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         [menuStack.bottomAnchor constraintEqualToAnchor:menu.bottomAnchor constant:-10.0],
     ]];
     UIView *previewCard = [self card];
-    self.canvasStatus = [self label:NCLRT(@"ui.touch.layout") size:15 weight:UIFontWeightSemibold
+    self.canvasStatus = [self label:NCLRT(@"ui.touch.editor") size:18 weight:UIFontWeightBold
                               color:NCLRColor(0.94, 0.94, 0.94, 1.0)];
+    self.canvasStatus.numberOfLines = 1;
+    self.canvasStatus.accessibilityTraits |= UIAccessibilityTraitHeader;
     self.canvasStatus.lineBreakMode = NSLineBreakByTruncatingTail;
     self.undoTool = [self canvasTool:@"arrow.uturn.backward" label:NCLRT(@"ui.undo") action:@selector(undoTapped)];
     self.redoTool = [self canvasTool:@"arrow.uturn.forward" label:NCLRT(@"ui.redo") action:@selector(redoTapped)];
-    UIButton *keyboardTool = [self canvasTool:@"keyboard" label:NCLRT(@"ui.edit.system.keyboard.button.positions")
+    UIButton *keyboardTool = [self canvasTool:@"keyboard" label:NCLRT(@"ui.edi.sys.em.keyboard.bu")
                                        action:@selector(editKeyboardOverlay)];
-    self.gridTool = [self canvasTool:@"grid" label:NCLRT(@"ui.show.or.hide.the.grid") action:@selector(toggleGrid)];
+    self.gridTool = [self canvasTool:@"grid" label:NCLRT(@"ui.show.or.hide.he.grid") action:@selector(toggleGrid)];
     self.canvasClose = [self canvasTool:@"arrow.up.left.and.arrow.down.right" label:NCLRT(@"ui.full.screen.editor") action:@selector(toggleCanvas)];
-    UIButton *more = [self canvasTool:@"ellipsis" label:NCLRT(@"ui.more.layout.actions") action:NULL];
+    UIButton *more = [self canvasTool:@"ellipsis" label:NCLRT(@"ui.more.layou.ac.ions") action:NULL];
     __weak typeof(self) weakEditor = self;
     more.menu = [UIMenu menuWithChildren:@[
         [UIAction actionWithTitle:NCLRT(@"ui.add.touch.key") image:[UIImage systemImageNamed:@"plus"] identifier:nil
@@ -8645,14 +8771,42 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     ]];
     more.showsMenuAsPrimaryAction = YES;
     UIButton *addKeyTool = [self canvasTool:@"plus" label:NCLRT(@"ui.add.touch.key") action:@selector(addKeyTapped)];
+    // Keep the actions reachable on narrow displays without shrinking the hit targets.
     UIStackView *toolbar = [[UIStackView alloc] initWithArrangedSubviews:
-        @[self.canvasStatus, self.undoTool, self.redoTool, addKeyTool, keyboardTool,
-          self.gridTool, self.canvasClose, more]];
-    toolbar.alignment = UIStackViewAlignmentCenter;
+        @[self.undoTool, self.redoTool, addKeyTool, keyboardTool, self.gridTool, self.canvasClose, more]];
     toolbar.spacing = 2;
     toolbar.translatesAutoresizingMaskIntoConstraints = NO;
+    UIScrollView *tools = [[UIScrollView alloc] init];
+    tools.showsHorizontalScrollIndicator = NO;
+    tools.delaysContentTouches = NO;
+    tools.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+    [tools addSubview:toolbar];
+    UIButton *save = [self button:NCLRT(@"ui.save") action:@selector(saveKeymap) primary:YES];
+    UIButton *exit = [self button:NCLRT(@"ui.quit") action:@selector(exitKeymap) primary:NO];
+    UIStackView *header = [[UIStackView alloc] initWithArrangedSubviews:
+        @[self.canvasStatus, tools, exit, save]];
+    header.spacing = 8;
+    header.alignment = UIStackViewAlignmentCenter;
+    header.layoutMarginsRelativeArrangement = YES;
+    header.directionalLayoutMargins = NSDirectionalEdgeInsetsZero;
+    self.editorHeader = header;
+    [self.stack addArrangedSubview:header];
+    NSLayoutConstraint *fitTools = [tools.widthAnchor constraintEqualToAnchor:toolbar.widthAnchor];
+    fitTools.priority = UILayoutPriorityDefaultHigh;
     [self.canvasStatus setContentCompressionResistancePriority:UILayoutPriorityDefaultLow
-                                                       forAxis:UILayoutConstraintAxisHorizontal];
+                                                      forAxis:UILayoutConstraintAxisHorizontal];
+    [NSLayoutConstraint activateConstraints:@[
+        [header.heightAnchor constraintEqualToConstant:44],
+        [save.widthAnchor constraintEqualToConstant:64],
+        [exit.widthAnchor constraintEqualToConstant:60],
+        [self.canvasStatus.widthAnchor constraintGreaterThanOrEqualToConstant:56],
+        [tools.heightAnchor constraintEqualToConstant:44],
+        [toolbar.leadingAnchor constraintEqualToAnchor:tools.contentLayoutGuide.leadingAnchor],
+        [toolbar.trailingAnchor constraintEqualToAnchor:tools.contentLayoutGuide.trailingAnchor],
+        [toolbar.topAnchor constraintEqualToAnchor:tools.contentLayoutGuide.topAnchor],
+        [toolbar.bottomAnchor constraintEqualToAnchor:tools.contentLayoutGuide.bottomAnchor],
+        fitTools,
+    ]];
     [self updateCanvasTools];
     NCLRKeyCanvas *keyCanvas = [[NCLRKeyCanvas alloc] init];
     __weak typeof(self) weakLayout = self;
@@ -8665,23 +8819,21 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.layoutScreenControl = [[UISegmentedControl alloc] initWithItems:@[NCLRT(@"ui.in.game"), NCLRT(@"ui.inventory"), NCLRT(@"ui.pause")]];
     self.layoutScreenControl.translatesAutoresizingMaskIntoConstraints = NO;
     self.layoutScreenControl.selectedSegmentIndex = 0;
-    self.layoutScreenControl.accessibilityLabel = NCLRT(@"ui.select.touch.layout.interface");
+    self.layoutScreenControl.accessibilityLabel = NCLRT(@"ui.selec.touch.layou.in.erface");
     [self.layoutScreenControl addTarget:self action:@selector(layoutScreenChanged)
                        forControlEvents:UIControlEventValueChanged];
-    [previewCard addSubview:toolbar];
     [previewCard addSubview:self.layoutScreenControl];
     [previewCard addSubview:self.preview];
     self.previewCard = previewCard;
     self.previewHeight = [self.preview.heightAnchor constraintEqualToConstant:200.0];
+    self.previewTop = [self.preview.topAnchor constraintEqualToAnchor:previewCard.topAnchor constant:48];
     [NSLayoutConstraint activateConstraints:@[
-        [toolbar.leadingAnchor constraintEqualToAnchor:previewCard.leadingAnchor constant:12],
-        [toolbar.trailingAnchor constraintEqualToAnchor:previewCard.trailingAnchor constant:-8],
-        [toolbar.topAnchor constraintEqualToAnchor:previewCard.topAnchor constant:4],
         [self.preview.centerXAnchor constraintEqualToAnchor:previewCard.centerXAnchor],
-        [self.layoutScreenControl.leadingAnchor constraintEqualToAnchor:toolbar.leadingAnchor],
-        [self.layoutScreenControl.trailingAnchor constraintEqualToAnchor:toolbar.trailingAnchor],
-        [self.layoutScreenControl.topAnchor constraintEqualToAnchor:toolbar.bottomAnchor constant:2],
-        [self.preview.topAnchor constraintEqualToAnchor:self.layoutScreenControl.bottomAnchor constant:8],
+        [self.layoutScreenControl.leadingAnchor constraintEqualToAnchor:previewCard.leadingAnchor constant:12],
+        [self.layoutScreenControl.trailingAnchor constraintEqualToAnchor:previewCard.trailingAnchor constant:-12],
+        [self.layoutScreenControl.topAnchor constraintEqualToAnchor:previewCard.topAnchor constant:8],
+        [self.layoutScreenControl.heightAnchor constraintEqualToConstant:32],
+        self.previewTop,
         [self.preview.widthAnchor constraintLessThanOrEqualToAnchor:previewCard.widthAnchor constant:-24.0],
         [self.preview.bottomAnchor constraintEqualToAnchor:previewCard.bottomAnchor constant:-10.0],
         self.previewHeight,
@@ -8721,7 +8873,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 
     [self refreshPreviewButtons];
     UIView *keyCard = [self card];
-    self.keyEditTitle = [self label:NCLRT(@"ui.select.the.button.on.the")
+    self.keyEditTitle = [self label:NCLRT(@"ui.selec.he.bu.on.on")
                                size:13.0 weight:UIFontWeightSemibold
                               color:NCLRColor(0.94, 0.94, 0.94, 1.0)];
     UILabel *keySizeLabel = [self label:NCLRT(@"ui.height") size:12.0 weight:UIFontWeightSemibold
@@ -8770,14 +8922,14 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     keySizeRow.axis = UILayoutConstraintAxisHorizontal;
     keySizeRow.spacing = 10.0;
     keySizeRow.alignment = UIStackViewAlignmentCenter;
-    UILabel *keyOpacityLabel = [self label:NCLRT(@"ui.button.opacity") size:12.0 weight:UIFontWeightSemibold
+    UILabel *keyOpacityLabel = [self label:NCLRT(@"ui.bu.on.opaci.y") size:12.0 weight:UIFontWeightSemibold
                                        color:NCLRColor(0.94, 0.94, 0.94, 1.0)];
     self.keyOpacitySlider = [[UISlider alloc] init];
     self.keyOpacitySlider.minimumValue = 0.15f;
     self.keyOpacitySlider.maximumValue = 1.0f;
     self.keyOpacitySlider.value = 1.0f;
     self.keyOpacitySlider.enabled = NO;
-    self.keyOpacitySlider.accessibilityLabel = NCLRT(@"ui.button.opacity");
+    self.keyOpacitySlider.accessibilityLabel = NCLRT(@"ui.bu.on.opaci.y");
     self.keyOpacitySlider.minimumTrackTintColor = NCLRColor(0.95, 0.95, 0.95, 1.0);
     [self.keyOpacitySlider addTarget:self action:@selector(keySizeEditingStarted)
                     forControlEvents:UIControlEventTouchDown];
@@ -8799,7 +8951,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
                                     color:NCLRColor(0.94, 0.94, 0.94, 1.0)];
     self.keyVisibleSwitch = [[UISwitch alloc] init];
     self.keyVisibleSwitch.enabled = NO;
-    self.keyVisibleSwitch.accessibilityLabel = NCLRT(@"ui.show.this.button.in.the");
+    self.keyVisibleSwitch.accessibilityLabel = NCLRT(@"ui.show.his.bu.on.in");
     [self.keyVisibleSwitch addTarget:self action:@selector(keyVisibleChanged:)
                      forControlEvents:UIControlEventValueChanged];
     UIStackView *keyVisibleRow = [[UIStackView alloc] initWithArrangedSubviews:
@@ -8807,8 +8959,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     keyVisibleRow.axis = UILayoutConstraintAxisHorizontal;
     keyVisibleRow.alignment = UIStackViewAlignmentCenter;
     keyVisibleRow.spacing = 6;
-    self.triggerControl = [[UISegmentedControl alloc] initWithItems:@[NCLRT(@"ui.tap.2"), NCLRT(@"ui.switch")]];
-    self.triggerControl.accessibilityLabel = NCLRT(@"ui.button.trigger.mode");
+    self.triggerControl = [[UISegmentedControl alloc] initWithItems:@[NCLRT(@"ui.tap"), NCLRT(@"ui.switch")]];
+    self.triggerControl.accessibilityLabel = NCLRT(@"ui.bu.on.trigger.mode");
     self.triggerControl.enabled = NO;
     self.triggerControl.selectedSegmentIndex = 0;
     [self.triggerControl addTarget:self action:@selector(triggerChanged:) forControlEvents:UIControlEventValueChanged];
@@ -8817,7 +8969,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.swipeThroughSwitch = [[UISwitch alloc] init];
     self.swipeThroughSwitch.enabled = NO;
     self.swipeThroughSwitch.onTintColor = NCLRAccent();
-    self.swipeThroughSwitch.accessibilityLabel = NCLRT(@"ui.allow.dragging.across.this.button");
+    self.swipeThroughSwitch.accessibilityLabel = NCLRT(@"ui.allow.dragging.across.his.bu");
     [self.swipeThroughSwitch addTarget:self action:@selector(swipeThroughChanged:)
                       forControlEvents:UIControlEventValueChanged];
     UIStackView *swipeThroughRow = [[UIStackView alloc] initWithArrangedSubviews:
@@ -8843,7 +8995,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         slider.minimumValue = 0.025;
         slider.maximumValue = 0.975;
         slider.enabled = NO;
-        slider.accessibilityLabel = [axis stringByAppendingString:NCLRT(@"ui.coordinate")];
+        slider.accessibilityLabel = [axis stringByAppendingString:NCLRT(@"ui.coordina.e")];
         slider.minimumTrackTintColor = NCLRAccent();
         [slider addTarget:self action:@selector(keySizeEditingStarted) forControlEvents:UIControlEventTouchDown];
         [slider addTarget:self action:@selector(keySizeEditingFinished)
@@ -8859,7 +9011,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     UILabel *keyLabelTitle = [self label:NCLRT(@"ui.label") size:12.0 weight:UIFontWeightSemibold
                                    color:NCLRColor(0.94, 0.94, 0.94, 1.0)];
     self.keyLabelField = [[UITextField alloc] init];
-    self.keyLabelField.placeholder = NCLRT(@"ui.text.on.the.button.leave");
+    self.keyLabelField.placeholder = NCLRT(@"ui.tex.on.he.bu.on");
     self.keyLabelField.textColor = UIColor.whiteColor;
     self.keyLabelField.tintColor = NCLRAccent();
     self.keyLabelField.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightMedium];
@@ -8891,24 +9043,33 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         [keyStack.topAnchor constraintEqualToAnchor:keyCard.topAnchor constant:14.0],
         [keyStack.bottomAnchor constraintEqualToAnchor:keyCard.bottomAnchor constant:-14.0],
     ]];
-    self.editorInspector = keyCard;
-    self.inspectorWidth = [keyCard.widthAnchor constraintEqualToConstant:222];
-    self.editorWorkspace = [[UIStackView alloc] initWithArrangedSubviews:@[previewCard, keyCard]];
+    // The inspector's content height must not stretch the canvas column.
+    UIScrollView *inspectorScroll = [[UIScrollView alloc] init];
+    inspectorScroll.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+    inspectorScroll.delaysContentTouches = NO;
+    inspectorScroll.layer.cornerRadius = 18;
+    inspectorScroll.backgroundColor = NCLRSurface();
+    [inspectorScroll addSubview:keyCard];
+    [NSLayoutConstraint activateConstraints:@[
+        [keyCard.leadingAnchor constraintEqualToAnchor:inspectorScroll.contentLayoutGuide.leadingAnchor],
+        [keyCard.trailingAnchor constraintEqualToAnchor:inspectorScroll.contentLayoutGuide.trailingAnchor],
+        [keyCard.topAnchor constraintEqualToAnchor:inspectorScroll.contentLayoutGuide.topAnchor],
+        [keyCard.bottomAnchor constraintEqualToAnchor:inspectorScroll.contentLayoutGuide.bottomAnchor],
+        [keyCard.widthAnchor constraintEqualToAnchor:inspectorScroll.frameLayoutGuide.widthAnchor],
+    ]];
+    self.editorInspector = inspectorScroll;
+    self.inspectorWidth = [inspectorScroll.widthAnchor constraintEqualToConstant:222];
+    self.stackedInspectorHeight = [inspectorScroll.heightAnchor constraintEqualToAnchor:keyCard.heightAnchor];
+    self.stackedInspectorHeight.priority = 999;
+    self.stackedInspectorHeight.active = YES;
+    self.editorWorkspace = [[UIStackView alloc] initWithArrangedSubviews:@[previewCard, inspectorScroll]];
     self.editorWorkspace.axis = UILayoutConstraintAxisVertical;
     self.editorWorkspace.spacing = 12;
     [self.stack addArrangedSubview:self.editorWorkspace];
-    UIButton *keyboardLayout = [self button:NCLRT(@"ui.edit.system.keyboard.button.positions")
+    UIButton *keyboardLayout = [self button:NCLRT(@"ui.edi.sys.em.keyboard.bu")
                                      action:@selector(editKeyboardOverlay) primary:NO];
     [self.stack addArrangedSubview:keyboardLayout];
     [self.stack addArrangedSubview:menu];
-
-    UIButton *save = [self button:NCLRT(@"ui.save") action:@selector(saveKeymap) primary:YES];
-    UIButton *exit = [self button:NCLRT(@"ui.quit") action:@selector(exitKeymap) primary:NO];
-    UIStackView *actions = [[UIStackView alloc] initWithArrangedSubviews:@[save, exit]];
-    actions.axis = UILayoutConstraintAxisHorizontal;
-    actions.spacing = 10.0;
-    actions.distribution = UIStackViewDistributionFillEqually;
-    [self.stack addArrangedSubview:actions];
 }
 
 - (void)refreshPreviewButtons {
@@ -8972,13 +9133,24 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
-    BOOL wide = !self.canvasFullscreen && CGRectGetWidth(self.view.bounds) >= 720;
+    CGFloat width = CGRectGetWidth(self.view.bounds);
+    BOOL wide = !self.canvasFullscreen && width >= 720;
     UILayoutConstraintAxis axis = wide ? UILayoutConstraintAxisHorizontal : UILayoutConstraintAxisVertical;
     if (self.editorWorkspace.axis != axis) {
         self.inspectorWidth.active = NO;
+        self.stackedInspectorHeight.active = NO;
         self.editorWorkspace.axis = axis;
         self.inspectorWidth.active = wide;
     }
+    self.stackedInspectorHeight.active = !wide && !self.canvasFullscreen;
+    // Reserve the page inset, action row, spacing, scene picker and card padding.
+    UIEdgeInsets insets = self.scroll.adjustedContentInset;
+    CGFloat available = CGRectGetHeight(self.scroll.bounds) - insets.top - insets.bottom
+                      - 18 - 44 - self.stack.spacing - self.previewTop.constant - 10;
+    CGFloat canvasWidth = width - self.stackLeading.constant + self.stackTrailing.constant - 24;
+    if (wide) canvasWidth -= self.inspectorWidth.constant + self.editorWorkspace.spacing;
+    CGFloat height = floor(MIN(MAX(120, available), MAX(0, canvasWidth) * 9 / 16));
+    if (height > 0 && self.previewHeight.constant != height) self.previewHeight.constant = height;
 }
 
 - (UIButton *)canvasTool:(NSString *)symbol label:(NSString *)label action:(SEL)action {
@@ -9004,7 +9176,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 
 - (void)toggleMenu {
     self.touchSettings.hidden = !self.touchSettings.hidden;
-    [self.menuToggle setTitle:(self.touchSettings.hidden ? NCLRT(@"ui.touch.settings.3") : NCLRT(@"ui.touch.settings.2"))
+    [self.menuToggle setTitle:(self.touchSettings.hidden ? NCLRT(@"ui.touch.se.ings.2") : NCLRT(@"ui.touch.se.ings"))
                      forState:UIControlStateNormal];
 }
 
@@ -9124,7 +9296,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         [button setTitleColor:keyInk forState:UIControlStateNormal];
         button.titleLabel.adjustsFontSizeToFitWidth = YES;
         button.titleLabel.minimumScaleFactor = 0.65;
-        button.accessibilityValue = hidden ? NCLRT(@"ui.hide.in.game") : NCLRT(@"ui.displayed.in.game");
+        button.accessibilityValue = hidden ? NCLRT(@"ui.hide.in.game.2") : NCLRT(@"ui.displayed.in.game");
         button.layer.cornerRadius = move ? size / 2.0 : 8.0;
         UIView *knob = [button viewWithTag:991];
         UILabel *moveCaption = (UILabel *)[button viewWithTag:992];
@@ -9209,7 +9381,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.keyOpacityValue.text = [NSString stringWithFormat:@"%.0f%%", keyOpacity * 100.0];
     self.keyOpacitySlider.accessibilityValue = self.keyOpacityValue.text;
     NSString *art = key.length ? [NCLRKeymap.shared artForKey:key] : nil;
-    [self.keyArtButton setTitle:(art.length > 0 ? NCLRT(@"ui.change.image.clear") : NCLRT(@"ui.choose.image"))
+    [self.keyArtButton setTitle:(art.length > 0 ? NCLRT(@"ui.replace.image.clear") : NCLRT(@"ui.choose.image"))
                        forState:UIControlStateNormal];
     self.keyArtButton.enabled = key.length > 0 && !NCLRIsMenuKey(key) && !menuCanvasKey &&
         ![key isEqualToString:@"move"];
@@ -9217,8 +9389,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.keyLabelField.enabled = key.length > 0 && !NCLRIsMenuKey(key) && !menuCanvasKey &&
         ![key isEqualToString:@"move"];
     NSString *caption = key.length ? [self.previewButtons[key] titleForState:UIControlStateNormal] : nil;
-    self.keyEditTitle.text = key.length > 0 ? (caption ?: NCLRT(@"ui.move.joystick")) : NCLRT(@"ui.select.the.button.on.the");
-    self.canvasStatus.text = caption ?: NCLRT(@"ui.touch.layout");
+    self.keyEditTitle.text = key.length > 0 ? (caption ?: NCLRT(@"ui.move.joystick")) : NCLRT(@"ui.selec.he.bu.on.on");
+    self.canvasStatus.text = key.length ? self.keyEditTitle.text : NCLRT(@"ui.touch.editor");
     [self updateCoordinateReadout];
     [self updateCanvasTools];
     [self.preview setNeedsLayout];
@@ -9568,7 +9740,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 
 - (void)resetLayoutTapped {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.reset.layout")
-                                                                   message:NCLRT(@"ui.the.currently.preset.position.and")
+                                                                   message:NCLRT(@"ui.the.curren.ly.prese.posi")
                                                             preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.cancel") style:UIAlertActionStyleCancel handler:nil]];
     [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.reset") style:UIAlertActionStyleDestructive
@@ -9676,8 +9848,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         NSData *png = NCLRReadMouseCursorPNG(url);
         if (scoped) [url stopAccessingSecurityScopedResource];
         if (png == nil) {
-            UIAlertController *alert = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.unable.to.import.image")
-                message:NCLRT(@"ui.please.select.a.png.file")
+            UIAlertController *alert = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.unable.o.impor.image")
+                message:NCLRT(@"ui.please.selec.a.png.file")
                 preferredStyle:UIAlertControllerStyleAlert];
             [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.ok") style:UIAlertActionStyleDefault handler:nil]];
             [self presentViewController:alert animated:YES completion:nil];
@@ -9695,7 +9867,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
             [self selectKey:artKey];
             return;
         }
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.failed.to.save.image")
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.failed.o.save.image")
             message:error.localizedDescription preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.ok") style:UIAlertActionStyleDefault handler:nil]];
         [self presentViewController:alert animated:YES completion:nil];
@@ -9710,8 +9882,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     if (ok) {
         [NCLRKeymap.shared load];
     }
-    NSString *message = ok ? NCLRT(@"ui.imported.exit.touchscreen.editing.and")
-                           : (error.localizedDescription ?: NCLRT(@"ui.please.select.the.keypad.layout"));
+    NSString *message = ok ? NCLRT(@"ui.impor.ed.exi.ouchscreen.edi")
+                           : (error.localizedDescription ?: NCLRT(@"ui.please.selec.he.keypad.layou"));
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:ok ? NCLRT(@"ui.imported") : NCLRT(@"ui.import.failed")
                                                                    message:message
                                                             preferredStyle:UIAlertControllerStyleAlert];
@@ -9818,16 +9990,6 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     };
     [self presentViewController:picker animated:!UIAccessibilityIsReduceMotionEnabled() completion:nil];
 }
-- (void)viewDidAppear:(BOOL)animated {
-    [super viewDidAppear:animated];
-    [UIView performWithoutAnimation:^{
-        CGFloat height = self.view.bounds.size.height;
-        self.previewHeight.constant = self.canvasFullscreen ? MAX(150.0, self.scroll.bounds.size.height - 110.0)
-                                                            : MAX(170.0, MIN(410.0, height * 0.58));
-        [self.view layoutIfNeeded];
-    }];
-}
-
 - (BOOL)prefersStatusBarHidden {
     return YES;
 }
@@ -9847,37 +10009,24 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 - (void)toggleCanvas {
     self.canvasFullscreen = !self.canvasFullscreen;
     for (UIView *view in self.stack.arrangedSubviews) {
-        view.hidden = self.canvasFullscreen && view != self.editorWorkspace;
+        view.hidden = self.canvasFullscreen && view != self.editorWorkspace && view != self.editorHeader;
     }
-    self.editorInspector.hidden = self.canvasFullscreen;
     if (self.canvasFullscreen) {
         self.inspectorWidth.active = NO;
-        self.editorWorkspace.axis = UILayoutConstraintAxisVertical;
+        self.stackedInspectorHeight.active = NO;
     }
+    self.editorInspector.hidden = self.canvasFullscreen;
+    self.layoutScreenControl.hidden = self.canvasFullscreen;
+    self.previewTop.constant = self.canvasFullscreen ? 8 : 48;
+    [self.view setNeedsLayout];
     NSString *symbol = self.canvasFullscreen ? @"arrow.down.right.and.arrow.up.left" : @"arrow.up.left.and.arrow.down.right";
     [self.canvasClose setImage:[UIImage systemImageNamed:symbol] forState:UIControlStateNormal];
     self.canvasClose.accessibilityLabel = self.canvasFullscreen ? NCLRT(@"ui.exit.full.screen") : NCLRT(@"ui.full.screen.editor");
     [self.preview setNeedsLayout];
     self.scroll.scrollEnabled = !self.canvasFullscreen;
     if (self.canvasFullscreen) [self.scroll setContentOffset:CGPointZero animated:NO];
-    if (self.canvasFullscreen) {
-        self.previewCard.backgroundColor = NCLRSurface();
-        self.previewCard.layer.cornerRadius = 0.0;
-        self.preview.backgroundColor = NCLRSunkenSurface();
-        self.preview.layer.cornerRadius = 0.0;
-        self.stackLeading.constant = 0.0;
-        self.stackTrailing.constant = 0.0;
-        self.previewHeight.constant = MAX(150.0, self.scroll.bounds.size.height - 110.0);
-    } else {
-        self.previewCard.backgroundColor = NCLRSurface();
-        self.previewCard.layer.cornerRadius = 16.0;
-        self.preview.backgroundColor = NCLRSunkenSurface();
-        self.preview.layer.cornerRadius = 12.0;
-        self.stackLeading.constant = 24.0;
-        self.stackTrailing.constant = -24.0;
-        self.previewHeight.constant = MAX(170.0, MIN(410.0, self.view.bounds.size.height * 0.58));
-    }
-    [self.preview setNeedsLayout];
+    self.previewCard.layer.cornerRadius = self.canvasFullscreen ? 0 : 18;
+    self.preview.layer.cornerRadius = self.canvasFullscreen ? 0 : 12;
     if (UIAccessibilityIsReduceMotionEnabled()) {
         [self.view layoutIfNeeded];
     } else {
@@ -9902,7 +10051,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     [NCLRKeymap.shared save];
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.saved")
                                                                    message:[NSString stringWithFormat:
-                                                                    NCLRT(@"ui.touch.interface.written.n"), NCLRKeymap.shared.path]
+                                                                    NCLRT(@"ui.touch.in.erface.wri.en"), NCLRKeymap.shared.path]
                                                             preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.ok") style:UIAlertActionStyleDefault handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];
@@ -9980,11 +10129,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 @property (nonatomic, strong) NCLRTouchpadProfile *touchpad;
 @property (nonatomic, strong) UISegmentedControl *controllerControl;
 @property (nonatomic, strong) UISegmentedControl *movementControl;
+@property (nonatomic, strong) UISwitch *touchpadSprintSwitch;
 @property (nonatomic, strong) UISegmentedControl *interactionControl;
-@property (nonatomic, strong) UISwitch *tapHoldSwitch;
-@property (nonatomic, strong) UISlider *tapHoldDelaySlider;
-@property (nonatomic, strong) UISwitch *attackButtonSwitch;
-@property (nonatomic, strong) UISwitch *useButtonSwitch;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, UISlider *> *touchpadOpacitySliders;
 @property (nonatomic, strong) UISlider *touchSensitivitySlider;
 @property (nonatomic, assign) CGFloat savedTouchSensitivity;
@@ -10002,11 +10148,16 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.controllerControl = [self selectorWithItems:@[NCLRT(@"ui.touchpad.recommended"), @"keypad"]
-        label:NCLRT(@"ui.touch.controller") action:@selector(controllerChanged:)];
+        label:NCLRT(@"ui.touch.con.roller") action:@selector(controllerChanged:)];
     self.controllerControl.apportionsSegmentWidthsByContent = YES;
+    self.touchpadSprintSwitch = [[UISwitch alloc] init];
+    self.touchpadSprintSwitch.accessibilityLabel = NCLRT(@"ui.joystick.sprint");
+    self.touchpadSprintSwitch.accessibilityIdentifier = @"nclr.touch.joystickSprint";
+    [self.touchpadSprintSwitch addTarget:self action:@selector(touchpadSprintChanged:)
+                       forControlEvents:UIControlEventValueChanged];
     self.movementControl = [self selectorWithItems:@[NCLRT(@"ui.joystick"), NCLRT(@"ui.d.pad")]
         label:NCLRT(@"ui.movement") action:@selector(touchpadModeChanged:)];
-    self.interactionControl = [self selectorWithItems:@[NCLRT(@"ui.crosshair"), NCLRT(@"ui.touch.2")]
+    self.interactionControl = [self selectorWithItems:@[NCLRT(@"ui.crosshair"), NCLRT(@"ui.touch")]
         label:NCLRT(@"ui.interaction") action:@selector(touchpadModeChanged:)];
     self.previewSceneControl = [self selectorWithItems:NCLRTouchpadSceneTitles()
         label:NCLRT(@"ui.preview.scene") action:@selector(previewSceneChanged)];
@@ -10024,7 +10175,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         slider.maximumValue = 1.0f;
         slider.tag = (NSInteger)index;
         slider.accessibilityIdentifier = [NSString stringWithFormat:@"nclr.touchpad.opacity.%@", scene];
-        slider.accessibilityLabel = [title stringByAppendingString:NCLRT(@"ui.touch.opacity")];
+        slider.accessibilityLabel = [title stringByAppendingString:NCLRT(@"ui.touch.opaci.y")];
         slider.minimumTrackTintColor = NCLRColor(.95, .95, .95, 1);
         [slider addTarget:self action:@selector(touchpadOpacityChanged:) forControlEvents:UIControlEventValueChanged];
         [slider addTarget:self action:@selector(commitTouchpadOpacity:)
@@ -10036,7 +10187,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.touchSensitivitySlider = [[UISlider alloc] init];
     self.touchSensitivitySlider.minimumValue = 0.5f;
     self.touchSensitivitySlider.maximumValue = NCLRTouchpadMaximumSensitivity;
-    self.touchSensitivitySlider.accessibilityLabel = NCLRT(@"ui.touchscreen.angle.sensitivity");
+    self.touchSensitivitySlider.accessibilityLabel = NCLRT(@"ui.touchscreen.angle.sensi.ivi.y");
     self.touchSensitivitySlider.accessibilityIdentifier = @"nclr.touch.sensitivity";
     self.touchSensitivitySlider.minimumTrackTintColor = NCLRColor(.95, .95, .95, 1);
     [self.touchSensitivitySlider addTarget:self action:@selector(touchSensitivityChanged:)
@@ -10048,7 +10199,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.accelerationSensitivitySlider.minimumValue = 0.0f;
     self.accelerationSensitivitySlider.maximumValue = 2.0f;
     self.accelerationSensitivitySlider.value = NCLRKeymapNumber(@"accelerationSensitivity", 0.0);
-    self.accelerationSensitivitySlider.accessibilityLabel = NCLRT(@"ui.acceleration.sensitivity");
+    self.accelerationSensitivitySlider.accessibilityLabel = NCLRT(@"ui.accelera.ion.sensi.ivi.y");
     self.accelerationSensitivitySlider.accessibilityIdentifier = @"nclr.touch.accelerationSensitivity";
     self.accelerationSensitivitySlider.minimumTrackTintColor = NCLRColor(.95, .95, .95, 1);
     [self.accelerationSensitivitySlider addTarget:self action:@selector(accelerationSensitivityChanged:)
@@ -10057,8 +10208,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.virtualMouseSpeedSlider = [[UISlider alloc] init];
     self.virtualMouseSpeedSlider.minimumValue = 0.5f;
     self.virtualMouseSpeedSlider.maximumValue = 10.0f;
-    self.virtualMouseSpeedSlider.value = NCLRInputPreferences.shared.mouseSensitivity;
-    self.virtualMouseSpeedSlider.accessibilityLabel = NCLRT(@"ui.virtual.mouse.speed");
+    self.virtualMouseSpeedSlider.value = NCLRInputPreferences.shared.virtualMouseSpeed;
+    self.virtualMouseSpeedSlider.accessibilityLabel = NCLRT(@"ui.vir.ual.mouse.speed");
     self.virtualMouseSpeedSlider.accessibilityIdentifier = @"nclr.touch.virtualMouseSpeed";
     self.virtualMouseSpeedSlider.minimumTrackTintColor = NCLRColor(.95, .95, .95, 1);
     [self.virtualMouseSpeedSlider addTarget:self action:@selector(virtualMouseSpeedChanged:)
@@ -10072,85 +10223,46 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     [virtualMouseSwitch addTarget:self action:@selector(virtualMouseChanged:)
                  forControlEvents:UIControlEventValueChanged];
 
-    // Tap and hold: when both Attack and Use are off, world taps and holds
-    // perform single and continuous actions. Stored in keymap.json.
-    NSDictionary *rawKeymap = NCLRReadRawKeymap();
-    self.tapHoldSwitch = [[UISwitch alloc] init];
-    id savedTapHold = rawKeymap[@"tapHold"];
-    self.tapHoldSwitch.on = [savedTapHold isKindOfClass:NSNumber.class] ? [savedTapHold boolValue] : YES;
-    self.tapHoldSwitch.accessibilityLabel = NCLRT(@"ui.tap.and.hold");
-    self.tapHoldSwitch.accessibilityIdentifier = @"nclr.touch.tapHold";
-    [self.tapHoldSwitch addTarget:self action:@selector(tapHoldChanged:) forControlEvents:UIControlEventValueChanged];
-    self.tapHoldDelaySlider = [[UISlider alloc] init];
-    self.tapHoldDelaySlider.minimumValue = 150;
-    self.tapHoldDelaySlider.maximumValue = 800;
-    self.tapHoldDelaySlider.value = NCLRKeymapNumber(@"tapHoldDelay", 350);
-    self.tapHoldDelaySlider.accessibilityLabel = NCLRT(@"ui.tap.hold.delay");
-    self.tapHoldDelaySlider.accessibilityIdentifier = @"nclr.touch.tapHoldDelay";
-    [self.tapHoldDelaySlider addTarget:self action:@selector(tapHoldDelayChanged:) forControlEvents:UIControlEventValueChanged];
-    self.attackButtonSwitch = [[UISwitch alloc] init];
-    self.attackButtonSwitch.on = ![NCLRKeymap.shared isHidden:@"attack"];
-    self.attackButtonSwitch.accessibilityLabel = NCLRT(@"ui.attack.button");
-    self.attackButtonSwitch.accessibilityIdentifier = @"nclr.touch.attackButton";
-    [self.attackButtonSwitch addTarget:self action:@selector(attackButtonChanged:) forControlEvents:UIControlEventValueChanged];
-    self.useButtonSwitch = [[UISwitch alloc] init];
-    self.useButtonSwitch.on = ![NCLRKeymap.shared isHidden:@"use"];
-    self.useButtonSwitch.accessibilityLabel = NCLRT(@"ui.use.button");
-    self.useButtonSwitch.accessibilityIdentifier = @"nclr.touch.useButton";
-    [self.useButtonSwitch addTarget:self action:@selector(useButtonChanged:) forControlEvents:UIControlEventValueChanged];
+    UISwitch *touchCursorSwitch = [[UISwitch alloc] init];
+    touchCursorSwitch.on = NCLRInputPreferences.shared.showTouchCursor;
+    touchCursorSwitch.accessibilityLabel = NCLRT(@"ui.show.poin.er.when.direc");
+    touchCursorSwitch.accessibilityIdentifier = @"nclr.touch.showTouchCursor";
+    [touchCursorSwitch addTarget:self action:@selector(showTouchCursorChanged:)
+                forControlEvents:UIControlEventValueChanged];
 
     __weak typeof(self) weakSelf = self;
     [self hostPage:@"touch" values:@{
         @"controller": self.controllerControl, @"movement": self.movementControl,
+        @"joystickSprint": self.touchpadSprintSwitch,
         @"interaction": self.interactionControl, @"scene": self.previewSceneControl,
         @"sensitivity": self.touchSensitivitySlider, @"opacityControls": controls,
         @"accelerationSensitivity": self.accelerationSensitivitySlider,
         @"virtualMouse": virtualMouseSwitch,
+        @"virtualMouseEnabled": @(virtualMouseSwitch.isOn),
+        @"showTouchCursor": touchCursorSwitch,
         @"virtualMouseSpeed": self.virtualMouseSpeedSlider,
         @"virtualMouseSpeedValue": [NSString stringWithFormat:@"%.2f×", self.virtualMouseSpeedSlider.value],
         @"accelerationSensitivityValue": [NSString stringWithFormat:@"%.2f", self.accelerationSensitivitySlider.value],
-        @"tapHold": self.tapHoldSwitch, @"tapHoldDelay": self.tapHoldDelaySlider,
-        @"tapHoldDelayValue": [NSString stringWithFormat:@"%ld ms", (long)lroundf(self.tapHoldDelaySlider.value)],
-        @"attackButton": self.attackButtonSwitch, @"useButton": self.useButtonSwitch,
     } action:^(NSString *action, NSDictionary *unused) {
         if ([action isEqual:@"edit"]) [weakSelf openLayoutEditor];
     }];
     [self loadController:NCLRActiveTouchController()];
 }
 
-- (void)tapHoldChanged:(UISwitch *)sender {
-    NCLRKeymapSetValue(@"tapHold", @(sender.isOn));
-}
-
-- (void)tapHoldDelayChanged:(UISlider *)sender {
-    NSInteger value = (NSInteger)lroundf(sender.value / 50.0f) * 50;
-    value = MAX(150, MIN(800, value));
-    sender.value = (float)value;
-    NCLRKeymapSetValue(@"tapHoldDelay", @(value));
-    sender.accessibilityValue = [NSString stringWithFormat:@"%ld ms", (long)value];
-    [self.pageContent updateValues:@{@"tapHoldDelayValue": sender.accessibilityValue}];
-}
-
-- (void)attackButtonChanged:(UISwitch *)sender {
-    NCLRKeymap *keymap = NCLRKeymap.shared;
-    [keymap setHidden:!sender.isOn forKey:@"attack"];
-    [keymap save];
-}
-
-- (void)useButtonChanged:(UISwitch *)sender {
-    NCLRKeymap *keymap = NCLRKeymap.shared;
-    [keymap setHidden:!sender.isOn forKey:@"use"];
-    [keymap save];
-}
-
 - (void)virtualMouseChanged:(UISwitch *)sender {
     NCLRInputPreferences.shared.virtualMouse = sender.isOn;
+    [self.pageContent updateValues:@{@"virtualMouseEnabled": @(sender.isOn)}];
     [NCLRInputPreferences.shared save];
     [NCLRVirtualMouse.shared refresh];
 }
 
+- (void)showTouchCursorChanged:(UISwitch *)sender {
+    NCLRInputPreferences.shared.showTouchCursor = sender.isOn;
+    [NCLRInputPreferences.shared save];
+}
+
 - (void)virtualMouseSpeedChanged:(UISlider *)sender {
-    NCLRInputPreferences.shared.mouseSensitivity = sender.value;
+    NCLRInputPreferences.shared.virtualMouseSpeed = sender.value;
     [NCLRInputPreferences.shared save];
     sender.accessibilityValue = [NSString stringWithFormat:@"%.2f×", sender.value];
     [self.pageContent updateValues:@{@"virtualMouseSpeedValue": sender.accessibilityValue}];
@@ -10170,14 +10282,6 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     if (self.controllerName) [self loadController:NCLRActiveTouchController()];
     self.accelerationSensitivitySlider.value = NCLRKeymapNumber(@"accelerationSensitivity", 0.0);
     self.accelerationSensitivitySlider.accessibilityValue = [NSString stringWithFormat:@"%.2f", self.accelerationSensitivitySlider.value];
-    NSDictionary *rawKeymap = NCLRReadRawKeymap();
-    id savedTapHold = rawKeymap[@"tapHold"];
-    self.tapHoldSwitch.on = [savedTapHold isKindOfClass:NSNumber.class] ? [savedTapHold boolValue] : YES;
-    self.tapHoldDelaySlider.value = MAX(150, MIN(800, NCLRKeymapNumber(@"tapHoldDelay", 350)));
-    self.tapHoldDelaySlider.accessibilityValue = [NSString stringWithFormat:@"%ld ms", (long)lroundf(self.tapHoldDelaySlider.value)];
-    [self.pageContent updateValues:@{@"tapHoldDelayValue": self.tapHoldDelaySlider.accessibilityValue}];
-    self.attackButtonSwitch.on = ![NCLRKeymap.shared isHidden:@"attack"];
-    self.useButtonSwitch.on = ![NCLRKeymap.shared isHidden:@"use"];
     [self.pageContent updateValues:@{@"accelerationSensitivityValue": self.accelerationSensitivitySlider.accessibilityValue}];
 }
 
@@ -10350,6 +10454,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 - (void)updatePreview {
     UIView *preview;
     if (self.touchpad) {
+        self.touchpadSprintSwitch.on = self.touchpad.joystickSprint;
         self.movementControl.selectedSegmentIndex = [self.touchpad.movement isEqualToString:@"joystick"] ? 0 : 1;
         self.interactionControl.selectedSegmentIndex = [self.touchpad.interaction isEqualToString:@"crosshair"] ? 0 : 1;
         [self syncTouchpadOpacity];
@@ -10359,7 +10464,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         preview.contentMode = UIViewContentModeRedraw;
         preview.backgroundColor = NCLRSunkenSurface();
         preview.isAccessibilityElement = YES;
-        preview.accessibilityLabel = NCLRT(@"ui.in.game.touch.control.layout");
+        preview.accessibilityLabel = NCLRT(@"ui.in.game.ouch.con.rol");
         preview.accessibilityTraits = UIAccessibilityTraitImage;
     }
     preview.userInteractionEnabled = NO;
@@ -10367,11 +10472,12 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     preview.layer.cornerRadius = 10;
     preview.clipsToBounds = YES;
     self.layoutPreview = preview;
-    [self.pageContent updateValues:@{@"preview": preview, @"touchpad": @(self.touchpad != nil)}];
+    [self.pageContent updateValues:@{@"preview": preview, @"touchpad": @(self.touchpad != nil),
+                                     @"touchpadJoystick": @([self.touchpad.movement isEqualToString:@"joystick"])}];
 }
 
 - (void)showTouchError:(NSError *)error {
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.unable.to.save.touch.layout")
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.unable.o.save.ouch.layou")
         message:error.localizedDescription preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.ok") style:UIAlertActionStyleDefault handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];
@@ -10407,9 +10513,21 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     if (![self.touchpad saveWithError:&error]) {
         self.touchpad.movement = previousMovement;
         self.touchpad.interaction = previousInteraction;
-        [self updatePreview];
         [self showTouchError:error];
     }
+    [self updatePreview];
+}
+
+- (void)touchpadSprintChanged:(UISwitch *)sender {
+    if (![self.touchpad.movement isEqualToString:@"joystick"]) return;
+    BOOL previous = self.touchpad.joystickSprint;
+    self.touchpad.joystickSprint = sender.isOn;
+    NSError *error = nil;
+    if (![self.touchpad saveWithError:&error]) {
+        self.touchpad.joystickSprint = previous;
+        [self showTouchError:error];
+    }
+    [self updatePreview];
 }
 
 - (void)openLayoutEditor {
@@ -10488,7 +10606,7 @@ static NSString *NCLRResourceObjectPath(NSString *objects, NSString *hash) {
     NSTimeInterval age = -modified.timeIntervalSinceNow;
     if (cached && modified && age >= 0 && age < 6 * 60 * 60) return cached;
 
-    report(NCLRT(@"ui.reading.mojang.version.manifest"), 0.01);
+    report(NCLRT(@"ui.reading.mojang.version.manifes"), 0.01);
     NSURL *manifestURL = [NSURL URLWithString:@"https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"];
     NSError *problem = nil;
     NSData *manifestData = [self.downloader fetchResource:manifestURL toPath:nil sha1:nil size:nil
@@ -10500,7 +10618,7 @@ static NSString *NCLRResourceObjectPath(NSString *objects, NSString *hash) {
         NSString *expected = NCLRString(entry[@"sha1"]);
         NSString *address = NCLRString(entry[@"url"]);
         if (!NCLRIsResourceSHA1(expected) || !address.length) break;
-        report(NCLRT(@"ui.reading.version.26.3.information"), 0.02);
+        report(NCLRT(@"ui.reading.version.26.3.informa"), 0.02);
         NSData *versionData = [self.downloader fetchResource:[NSURL URLWithString:address] toPath:nil
                         sha1:expected size:nil preferMirror:NO usedMirror:NULL progress:nil error:&problem];
         NSDictionary *version = NCLRParseResourceVersion(versionData);
@@ -10513,10 +10631,10 @@ static NSString *NCLRResourceObjectPath(NSString *objects, NSString *hash) {
 
     if (cached && !self.cancelRequested) {
         NCLRLog(@"resource metadata: reused validated 26.3 cache (%@)", problem.localizedDescription ?: @"invalid version data");
-        report(NCLRT(@"ui.unable.to.refresh.version.information"), 0.02);
+        report(NCLRT(@"ui.unable.o.refresh.version.informa"), 0.02);
         return cached;
     }
-    if (error) *error = problem.localizedDescription ?: NCLRT(@"ui.mojang.version.list.or.version");
+    if (error) *error = problem.localizedDescription ?: NCLRT(@"ui.mojang.version.lis.or.version");
     return nil;
 }
 
@@ -10549,9 +10667,9 @@ static NSString *NCLRResourceObjectPath(NSString *objects, NSString *hash) {
         NSString *source = [host isEqualToString:@"bmclapi2.bangbang93.com"] ? @"BMCLAPI" : NCLRT(@"ui.official");
         NSString *line;
         if (bytes == size.unsignedLongLongValue) {
-            line = [NSString stringWithFormat:NCLRT(@"ui.validate.and.save"), name];
+            line = [NSString stringWithFormat:NCLRT(@"ui.valida.e.and.save"), name];
         } else if (now - lastChange >= 4.0) {
-            line = [NSString stringWithFormat:NCLRT(@"ui.waiting.for.response"), source, name];
+            line = [NSString stringWithFormat:NCLRT(@"ui.wai.ing.for.response"), source, name];
         } else {
             line = [NSString stringWithFormat:NCLRT(@"ui.download.2"), name, NCLRDownloadByteCount(bytes),
                     NCLRDownloadByteCount(size.unsignedLongLongValue), source];
@@ -10576,7 +10694,7 @@ static NSString *NCLRResourceObjectPath(NSString *objects, NSString *hash) {
     BOOL preferMirror = NCLRResourceMirrorEnabled();
     NSInteger concurrency = NCLRResourceDownloadConcurrency();
     self.progressValue = 0;
-    self.lastLine = NCLRT(@"ui.prepare.game.resources");
+    self.lastLine = NCLRT(@"ui.preparing.game.resources");
     self.downloader = [[NCLRResourceDownloader alloc] initWithConcurrency:concurrency];
 
     dispatch_async(_queue, ^{
@@ -10589,7 +10707,7 @@ static NSString *NCLRResourceObjectPath(NSString *objects, NSString *hash) {
                 UIApplication.sharedApplication.idleTimerDisabled = NO;
                 self.cancellable = NO;
                 self.preparing = NO;
-                self.lastLine = result ?: NCLRT(@"ui.resource.preparation.complete");
+                self.lastLine = result ?: NCLRT(@"ui.resource.prepara.ion.comple.e");
                 if (!result) self.progressValue = 1.0;
                 [[NSNotificationCenter defaultCenter] postNotificationName:NCLRPrepareFinishedNotification
                                                                     object:self userInfo:@{@"status": self.lastLine}];
@@ -10631,7 +10749,7 @@ static NSString *NCLRResourceObjectPath(NSString *objects, NSString *hash) {
         id index = [NSJSONSerialization JSONObjectWithData:indexData options:0 error:nil];
         NSDictionary *objectsMap = [index isKindOfClass:NSDictionary.class] ? index[@"objects"] : nil;
         if (![objectsMap isKindOfClass:NSDictionary.class] || objectsMap.count == 0) {
-            finish(NCLRT(@"ui.resource.index.is.missing.resource"));
+            finish(NCLRT(@"ui.resource.index.is.missing.resource.2"));
             return;
         }
         NSArray<NSString *> *names = [objectsMap.allKeys sortedArrayUsingSelector:@selector(compare:)];
@@ -10705,15 +10823,15 @@ static NSString *NCLRResourceObjectPath(NSString *objects, NSString *hash) {
                 lastSampleBytes = wireBytes;
             }
             float fraction = expectedBytes ? (double)(bytesOnDisk + transferred) / expectedBytes : (double)done / sizes.count;
-            NSString *activity = now - lastByteAt >= 4.0 ? NCLRT(@"ui.waiting.for.server.data") : NCLRT(@"ui.connect.to.server");
+            NSString *activity = now - lastByteAt >= 4.0 ? NCLRT(@"ui.wai.ing.for.server.da") : NCLRT(@"ui.connec.o.server");
             if (now - lastByteAt < 4.0 && wireBytes > 0 && speed >= 1.0) {
                 activity = [NSString stringWithFormat:@"%@/s", NCLRDownloadByteCount((unsigned long long)speed)];
             }
             NSString *line = [NSString stringWithFormat:@"%@ %lu/%lu · %@ · %.1f%%",
-                    retrying ? NCLRT(@"ui.download.additional.resources") : NCLRT(@"ui.download.resources"), (unsigned long)done,
+                    retrying ? NCLRT(@"ui.download.addi.ional.resources") : NCLRT(@"ui.download.resources"), (unsigned long)done,
                     (unsigned long)sizes.count, activity, 100.0 * fraction];
             if (preferMirror) {
-                line = [line stringByAppendingFormat:NCLRT(@"ui.n.bmclapi.lu.official.lu"),
+                line = [line stringByAppendingFormat:NCLRT(@"ui.n.bmclapi.lu.official.lu.2"),
                         (unsigned long)mirrorCount, (unsigned long)officialCount];
             }
             report(line, 0.09 + 0.81 * fraction);
@@ -10787,8 +10905,8 @@ static NSString *NCLRResourceObjectPath(NSString *objects, NSString *hash) {
         }
         if (self.cancelRequested) { finish(NCLRT(@"ui.download.cancelled")); return; }
         if (done != sizes.count) {
-            NSString *reason = lastFailure.localizedDescription ?: NCLRT(@"ui.some.resources.have.not.finished");
-            finish([NSString stringWithFormat:NCLRT(@"ui.lu.lu.resources.saved.restart"),
+            NSString *reason = lastFailure.localizedDescription ?: NCLRT(@"ui.some.resources.have.no.finished");
+            finish([NSString stringWithFormat:NCLRT(@"ui.lu.lu.resources.saved.res"),
                     (unsigned long)done, (unsigned long)sizes.count, reason]);
             return;
         }
@@ -10800,7 +10918,7 @@ static NSString *NCLRResourceObjectPath(NSString *objects, NSString *hash) {
 
         // Every table is generated from the player's own client.jar, so the
         // app ships no Mojang-derived data.
-        report(NCLRT(@"ui.generating.and.assembling.game.assets"), 0.90);
+        report(NCLRT(@"ui.genera.ing.and.assembling.game"), 0.90);
         NSString *destination = out;
         out = [out stringByAppendingString:@".preparing"];
         NSFileManager *files = NSFileManager.defaultManager;
@@ -10822,7 +10940,7 @@ static NSString *NCLRResourceObjectPath(NSString *objects, NSString *hash) {
         }
         // hzr-device assembles models/data but not the optional 360 MB sound
         // store; copy the official sounds into the finished tree as well.
-        report(NCLRT(@"ui.copy.original.sound.effects"), 0.96);
+        report(NCLRT(@"ui.copy.original.sound.effec.s"), 0.96);
         NSString *soundRoot = [out stringByAppendingPathComponent:@"assets/minecraft"];
         for (NSString *name in names) {
             NSString *dest = nil;
@@ -10847,12 +10965,12 @@ static NSString *NCLRResourceObjectPath(NSString *objects, NSString *hash) {
         }
         if (![[NSFileManager defaultManager] fileExistsAtPath:
                 [out stringByAppendingPathComponent:@"horizon-resources.json"]]) {
-            finish(NCLRT(@"ui.assembly.completed.but.resource.list"));
+            finish(NCLRT(@"ui.assembly.comple.ed.bu.resource"));
             return;
         }
         if (![files fileExistsAtPath:[soundRoot stringByAppendingPathComponent:@"sounds.json"]] ||
             ![files fileExistsAtPath:[soundRoot stringByAppendingPathComponent:@"sounds"]]) {
-            finish(NCLRT(@"ui.original.sound.effect.resources.are"));
+            finish(NCLRT(@"ui.original.sound.effec.resources.are"));
             return;
         }
         NSError *publishError = nil;
@@ -11155,10 +11273,6 @@ static CIContext *NCLRTransitionCIContext(void) {
                                              selector:@selector(pageBlurPreferenceChanged:)
                                                  name:NCLRPageTransitionBlurPreferenceChangedNotification
                                                object:nil];
-    [[NSNotificationCenter defaultCenter] addObserver:self
-                                             selector:@selector(languageDidChange:)
-                                                 name:NCLRLanguageDidChangeNotification
-                                               object:nil];
     [self showPage:self.initialPage];
 }
 
@@ -11339,16 +11453,6 @@ static CIContext *NCLRTransitionCIContext(void) {
     }
 }
 
-- (void)languageDidChange:(NSNotification *)notification {
-    (void)notification;
-    // Rebuild the visible page and sidebar text in the new language, without
-    // restarting the app. Deferred so the control that changed language finishes.
-    dispatch_async(dispatch_get_main_queue(), ^{
-        [self reloadCurrentPage];
-        [self refreshAccount];
-    });
-}
-
 - (UIViewController *)controllerForPage:(NSInteger)page {
     UIViewController *controller = nil;
     switch (page) {
@@ -11359,7 +11463,7 @@ static CIContext *NCLRTransitionCIContext(void) {
             c.pageTitle = NCLRT(@"ui.shader.packs");
             c.downloadCategory = 1;
             c.directoryName = @"shaderpacks";
-            c.emptyText = NCLRT(@"ui.there.are.no.shader.packs");
+            c.emptyText = NCLRT(@"ui.there.are.no.shader.packs.2");
             c.extensions = @[@"zip", @"hshader"];
             controller = c;
             break;
@@ -11369,7 +11473,7 @@ static CIContext *NCLRTransitionCIContext(void) {
             c.pageTitle = NCLRT(@"ui.resource.packs");
             c.downloadCategory = 2;
             c.directoryName = @"resourcepacks";
-            c.emptyText = NCLRT(@"ui.there.are.no.resource.packs");
+            c.emptyText = NCLRT(@"ui.no.resource.packs.ye.click");
             c.extensions = @[@"zip"];
             controller = c;
             break;
@@ -11527,7 +11631,7 @@ static CIContext *NCLRTransitionCIContext(void) {
     NSString *detail = account ? NCLRAccountKind(account) : NCLRT(@"ui.add.account");
     NSUInteger revision = ++self.accountAvatarRevision;
     __weak typeof(self) weakSelf = self;
-    NCLRLoadAccountPreview(account, ^(UIImage *skin, UIImage *cape, BOOL slim) {
+    NCLRLoadAccountPreview(account, YES, ^(UIImage *skin, UIImage *cape, BOOL slim) {
         if (weakSelf.accountAvatarRevision != revision) return;
         [weakSelf.sidebarController updateAccountWithName:name detail:detail avatarImage:NCLRSkinHeadImage(skin)];
     });
@@ -11572,6 +11676,8 @@ static CIContext *NCLRTransitionCIContext(void) {
 
 @interface NCLRSceneDelegate : UIResponder <UIWindowSceneDelegate>
 @property (nonatomic, strong) UIWindow *window;
+@property (nonatomic) BOOL homeIndicatorRefreshPending;
+- (void)scheduleHomeIndicatorRefresh;
 @end
 
 // The first launch asks for local-network access with a Bonjour browse. A
@@ -11597,6 +11703,45 @@ static void NCLRWarmUpNetwork(void) {
 }
 
 @implementation NCLRSceneDelegate
+// A system overlay can leave the home indicator visible without recreating
+// the game window. Resolve the key window after the transition: winit owns
+// a separate window, and the transparent touch overlay never becomes key.
+- (void)scheduleHomeIndicatorRefresh {
+    if (self.homeIndicatorRefreshPending) return;
+    self.homeIndicatorRefreshPending = YES;
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 350 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+        NCLRSceneDelegate *owner = weakSelf;
+        owner.homeIndicatorRefreshPending = NO;
+        UIWindowScene *scene = owner.window.windowScene;
+        if (!scene || scene.activationState != UISceneActivationStateForegroundActive) return;
+        UIWindow *window = scene.keyWindow;
+        if (!window || window.hidden || window.alpha < 0.01) return;
+        UIViewController *controller = window.rootViewController;
+        while (controller) {
+            [controller setNeedsUpdateOfHomeIndicatorAutoHidden];
+            [controller setNeedsUpdateOfScreenEdgesDeferringSystemGestures];
+            controller = controller.presentedViewController;
+        }
+    });
+}
+
+- (void)windowBecameKey:(NSNotification *)note {
+    UIWindow *window = note.object;
+    if (window.windowScene == self.window.windowScene) [self scheduleHomeIndicatorRefresh];
+}
+
+- (void)keyboardDidHide:(NSNotification *)note {
+    if (self.window.windowScene.activationState == UISceneActivationStateForegroundActive) {
+        [self scheduleHomeIndicatorRefresh];
+    }
+}
+
+- (void)sceneDidDisconnect:(UIScene *)scene {
+    [NSNotificationCenter.defaultCenter removeObserver:self name:UIWindowDidBecomeKeyNotification object:nil];
+    [NSNotificationCenter.defaultCenter removeObserver:self name:UIKeyboardDidHideNotification object:nil];
+}
+
 - (void)openCommunityURL:(NSURL *)url {
     NSDictionary *route = NCLRCommunityLink(url);
     if (!route) return;
@@ -11625,6 +11770,9 @@ static void NCLRWarmUpNetwork(void) {
     NCLRThemeResolveFromTraitCollection(self.window.traitCollection);
     self.window.rootViewController = [[NCLRRootController alloc] init];
     self.window.windowLevel = UIWindowLevelNormal;
+    NSNotificationCenter *notifications = NSNotificationCenter.defaultCenter;
+    [notifications addObserver:self selector:@selector(windowBecameKey:) name:UIWindowDidBecomeKeyNotification object:nil];
+    [notifications addObserver:self selector:@selector(keyboardDidHide:) name:UIKeyboardDidHideNotification object:nil];
     [self.window makeKeyAndVisible];
     for (UIOpenURLContext *context in connectionOptions.URLContexts) {
         [self openCommunityURL:context.URL];
@@ -11648,14 +11796,34 @@ static void NCLRWarmUpNetwork(void) {
 // take the output from another player.
 - (void)sceneDidBecomeActive:(UIScene *)scene {
     NCLRRecoverGameAudio(@"returning to the foreground");
+    [self scheduleHomeIndicatorRefresh];
 }
 @end
+
+// Type to Siri can take a bottom-edge tap without deactivating the scene.
+// Observe only; never consume the event or install a gesture recognizer.
+static void NCLRObserveHomeIndicatorTouches(UIEvent *event) {
+    if (event.type != UIEventTypeTouches) return;
+    for (UITouch *touch in event.allTouches) {
+        if (touch.type != UITouchTypeDirect) continue;
+        if (touch.phase != UITouchPhaseEnded && touch.phase != UITouchPhaseCancelled) continue;
+        UIWindow *window = touch.window;
+        if (!window) continue;
+        CGFloat bottom = CGRectGetMaxY(window.bounds) - MAX(window.safeAreaInsets.bottom, 24.0);
+        if (touch.phase != UITouchPhaseCancelled && [touch locationInView:window].y < bottom) continue;
+        id delegate = window.windowScene.delegate;
+        if ([delegate isKindOfClass:NCLRSceneDelegate.class]) {
+            [(NCLRSceneDelegate *)delegate scheduleHomeIndicatorRefresh];
+        }
+    }
+}
 
 @interface NCLRApplication : UIApplication
 @end
 
 @implementation NCLRApplication
 - (void)sendEvent:(UIEvent *)event {
+    NCLRObserveHomeIndicatorTouches(event);
     NCLRObserveGameTouches(event);
     NCLRHardwareInput *input = NCLRHardwareInput.shared;
     BOOL legacyTouch = NCLRLegacyTouchDispatch();
@@ -11697,6 +11865,8 @@ static void NCLRWarmUpNetwork(void) {
 @end
 
 static UIWindow *NCLRIMEKeyWindow(void) {
+    UIWindow *game = NCLRHardwareInput.shared.touchForwarder.gameView.window;
+    if (game.isKeyWindow && !game.hidden) return game;
     UIWindow *fallback = nil;
     for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
         if (![scene isKindOfClass:UIWindowScene.class]) continue;
@@ -11734,15 +11904,157 @@ static void NCLRTextInputBackspace(void) {
 }
 @end
 
+// All rectangles here are in the game view's coordinate space. A guide can
+// briefly cover the whole view during layout, or just the home indicator
+// when a floating keyboard leaves an iPad window.
+static CGRect NCLRKeyboardInView(CGRect bounds, UIEdgeInsets safe, CGRect keyboard,
+                                 CGRect guide, BOOL *followingFloatingGuide) {
+    CGFloat ceilingY = CGRectGetMinY(bounds) + safe.top;
+    CGFloat floorY = CGRectGetMaxY(bounds) - safe.bottom;
+    CGFloat width = CGRectGetWidth(bounds) - safe.left - safe.right;
+    CGRect frame = CGRectIntersection(bounds, keyboard);
+    CGRect live = CGRectIntersection(bounds, guide);
+    // Reject full-height placeholders from either source, but allow a real
+    // floating keyboard at the top when it leaves usable space below.
+    BOOL hasFrame = !CGRectIsEmpty(frame) && CGRectGetMinY(frame) < floorY
+        && (CGRectGetMinY(frame) > ceilingY + 1 || CGRectGetMaxY(frame) < floorY - 1);
+    BOOL hasGuide = !CGRectIsEmpty(live) && CGRectGetMinY(live) < floorY
+        && (CGRectGetMinY(live) > ceilingY + 1 || CGRectGetMaxY(live) < floorY - 1);
+    // A full-width docked frame from UIKit wins over an unlaid-out guide.
+    if (hasFrame && CGRectGetWidth(frame) >= width - 1 && CGRectGetMaxY(frame) >= floorY - 1) {
+        *followingFloatingGuide = NO;
+        return frame;
+    }
+    if (hasGuide && (CGRectGetWidth(live) < width - 1 || CGRectGetMaxY(live) < floorY - 1)) {
+        *followingFloatingGuide = YES;
+        return live;
+    }
+    if (*followingFloatingGuide && !hasGuide) return CGRectNull;
+    if (hasFrame) return frame;
+    return hasGuide ? live : CGRectNull;
+}
+
 @interface NCLRTextInput : NSObject <UITextViewDelegate>
 @property (nonatomic, strong) UITextView *textView;
 @property (nonatomic, copy) NSString *lastText;
+@property (nonatomic, strong) UIView *keyboardMarker;
+@property (nonatomic, assign) CGRect keyboardScreenFrame;
+@property (nonatomic, assign) BOOL keyboardHidden;
+@property (nonatomic, assign) BOOL followingFloatingGuide;
+@property (nonatomic, strong) CADisplayLink *keyboardLink;
+@property (nonatomic, assign) BOOL previouslyFollowedUndockedKeyboard;
 + (instancetype)shared;
 - (void)begin;
 - (void)end;
 @end
 
 @implementation NCLRTextInput
+- (void)stopKeyboardTracking {
+    [self.keyboardLink invalidate];
+    self.keyboardLink = nil;
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    for (NSString *name in @[UIKeyboardWillChangeFrameNotification, UIKeyboardDidChangeFrameNotification,
+                             UIKeyboardDidShowNotification, UIKeyboardDidHideNotification]) {
+        [center removeObserver:self name:name object:nil];
+    }
+    UIView *view = self.keyboardMarker.superview;
+    view.keyboardLayoutGuide.followsUndockedKeyboard = self.previouslyFollowedUndockedKeyboard;
+    [self.keyboardMarker removeFromSuperview];
+    self.keyboardMarker = nil;
+    self.keyboardScreenFrame = CGRectNull;
+    self.keyboardHidden = NO;
+    self.followingFloatingGuide = NO;
+    horizon_ios_set_keyboard_frame(0, 0, 0, 0);
+}
+
+- (void)keyboardFrameChanged:(NSNotification *)note {
+    UIWindow *window = self.keyboardMarker.window;
+    if (!window || ([note.object isKindOfClass:UIScreen.class] && note.object != window.windowScene.screen)) return;
+    self.keyboardHidden = [note.name isEqualToString:UIKeyboardDidHideNotification];
+    NSValue *frame = note.userInfo[UIKeyboardFrameEndUserInfoKey];
+    self.keyboardScreenFrame = self.keyboardHidden || !frame ? CGRectNull : frame.CGRectValue;
+    // A will-change notification contains the destination, not the current
+    // animation frame. Let the next display tick sample it after layout.
+    self.followingFloatingGuide = NO;
+    if (self.keyboardHidden) horizon_ios_set_keyboard_frame(0, 0, 0, 0);
+}
+
+- (void)trackKeyboard:(CADisplayLink *)link {
+    UIView *marker = self.keyboardMarker;
+    UIView *view = marker.superview;
+    UIWindow *window = view.window;
+    if (!window) {
+        [self stopKeyboardTracking];
+        return;
+    }
+    CGRect bounds = view.bounds;
+    if (CGRectIsEmpty(bounds)) return;
+    UIEdgeInsets safe = view.safeAreaInsets;
+    CGRect visible = CGRectNull;
+    if (!self.keyboardHidden) {
+        // Reconvert on each tick: the window can move under a stationary
+        // keyboard in Split View or Stage Manager.
+        CGRect keyboard = CGRectNull;
+        if (!CGRectIsNull(self.keyboardScreenFrame)) {
+            keyboard = [view convertRect:self.keyboardScreenFrame
+                      fromCoordinateSpace:window.windowScene.screen.coordinateSpace];
+        }
+        CGRect guide = view.keyboardLayoutGuide.layoutFrame;
+        BOOL following = self.followingFloatingGuide;
+        visible = NCLRKeyboardInView(bounds, safe, keyboard, guide, &following);
+        self.followingFloatingGuide = following;
+
+        // Follow the animation only when its destination matches the chosen
+        // frame. Track both edges so a floating keyboard can pass above chat.
+        CALayer *animated = marker.layer.presentationLayer;
+        BOOL hiding = CGRectIsEmpty(visible) && CGRectGetMinY(guide) >= CGRectGetMaxY(bounds) - safe.bottom;
+        if (animated && marker.layer.animationKeys.count &&
+            (hiding || (!CGRectIsEmpty(visible) &&
+             fabs(CGRectGetMinY(marker.frame) - CGRectGetMinY(visible)) < 1 &&
+             fabs(CGRectGetMaxY(marker.frame) - CGRectGetMaxY(visible)) < 1))) {
+            CGRect moving = animated.frame;
+            if (CGRectGetMinY(moving) > CGRectGetMinY(bounds) + safe.top) {
+                visible = CGRectIntersection(bounds, moving);
+            }
+        }
+    }
+    CGFloat origin = CGRectGetMinY(bounds);
+    CGFloat height = CGRectGetHeight(bounds);
+    if (CGRectIsEmpty(visible) || CGRectGetMinY(visible) >= CGRectGetMaxY(bounds) - safe.bottom) {
+        if (!self.textView.window) [self stopKeyboardTracking];
+        else horizon_ios_set_keyboard_frame(0, 0, 0, 0);
+        return;
+    }
+    horizon_ios_set_keyboard_frame((CGRectGetMinY(visible) - origin) / height,
+                                   (CGRectGetMaxY(visible) - origin) / height,
+                                   safe.top / height, safe.bottom / height);
+}
+
+- (void)startKeyboardTracking:(UIWindow *)window {
+    UIView *view = window.rootViewController.viewIfLoaded ?: window;
+    if (self.keyboardMarker.superview == view) return;
+    [self stopKeyboardTracking];
+    UIView *marker = [[UIView alloc] initWithFrame:CGRectMake(0, CGRectGetMaxY(view.bounds), 1, 1)];
+    marker.userInteractionEnabled = NO;
+    marker.translatesAutoresizingMaskIntoConstraints = NO;
+    [view addSubview:marker];
+    self.keyboardMarker = marker;
+    self.previouslyFollowedUndockedKeyboard = view.keyboardLayoutGuide.followsUndockedKeyboard;
+    view.keyboardLayoutGuide.followsUndockedKeyboard = YES;
+    [NSLayoutConstraint activateConstraints:@[
+        [marker.topAnchor constraintEqualToAnchor:view.keyboardLayoutGuide.topAnchor],
+        [marker.leadingAnchor constraintEqualToAnchor:view.leadingAnchor],
+        [marker.widthAnchor constraintEqualToConstant:1],
+        [marker.bottomAnchor constraintEqualToAnchor:view.keyboardLayoutGuide.bottomAnchor],
+    ]];
+    for (NSString *name in @[UIKeyboardWillChangeFrameNotification, UIKeyboardDidChangeFrameNotification,
+                             UIKeyboardDidShowNotification, UIKeyboardDidHideNotification]) {
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(keyboardFrameChanged:) name:name object:nil];
+    }
+    self.keyboardLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(trackKeyboard:)];
+    [self.keyboardLink addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+}
+
 + (instancetype)shared {
     static NCLRTextInput *input;
     static dispatch_once_t once;
@@ -11771,12 +12083,20 @@ static void NCLRTextInputBackspace(void) {
     // from an empty line, so editing (backspace, selection) no longer matched
     // the text the player saw.
     [window addSubview:self.textView];
+    [self startKeyboardTracking:window];
     [self.textView becomeFirstResponder];
 }
 
 - (void)end {
+    if (!self.textView.window) return;
     [self.textView resignFirstResponder];
     [self.textView removeFromSuperview];
+    // Follow dismissal to the bottom. Bound tracking if another responder
+    // takes over the keyboard without a hide animation.
+    CADisplayLink *link = self.keyboardLink;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        if (self.keyboardLink == link && !self.textView.window) [self stopKeyboardTracking];
+    });
 }
 
 - (void)textViewDidChange:(UITextView *)textView {
@@ -12093,6 +12413,7 @@ static void NCLRFilePickerHook(uint64_t request, const char *destination, const 
 
 int main(int argc, char *argv[]) {
     @autoreleasepool {
+        NCLRGameBackgroundTask = UIBackgroundTaskInvalid;
         // The launcher owns UIApplicationMain. The engine is started later,
         // from launchTapped, through patched winit's late-start path.
         return UIApplicationMain(argc, argv, NSStringFromClass(NCLRApplication.class),

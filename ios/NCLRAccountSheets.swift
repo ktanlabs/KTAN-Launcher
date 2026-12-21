@@ -180,7 +180,6 @@ private final class AccountWardrobeModel: ObservableObject {
 }
 
 private struct AccountWardrobeView: View {
-    @ObservedObject private var language = NCLRLanguageModel.shared
     @ObservedObject var model: AccountWardrobeModel
     let palette: NCLRAccountPalette
     let send: (String, NSDictionary) -> Void
@@ -203,14 +202,14 @@ private struct AccountWardrobeView: View {
             if model.accounts.isEmpty {
                 if #available(iOS 17, *) {
                     ContentUnavailableView {
-                        Label(NCLRT("ui.do.not.have.an.account"), systemImage: "person.crop.square")
+                        Label(NCLRT("ui.do.no.have.an.accoun"), systemImage: "person.crop.square")
                     } actions: {
-                        loginMenu(NCLRT("ui.add.the.first.account"), identifier: "nclr.accounts.add.first")
+                        loginMenu(NCLRT("ui.add.he.firs.accoun"), identifier: "nclr.accounts.add.first")
                     }
                 } else {
                     VStack(spacing: 12) {
-                        Text(NCLRT("ui.do.not.have.an.account"))
-                        loginMenu(NCLRT("ui.add.the.first.account"), identifier: "nclr.accounts.add.first")
+                        Text(NCLRT("ui.do.no.have.an.accoun"))
+                        loginMenu(NCLRT("ui.add.he.firs.accoun"), identifier: "nclr.accounts.add.first")
                     }
                 }
             } else {
@@ -242,7 +241,7 @@ private struct AccountWardrobeView: View {
         .toolbar {
             ToolbarItem(placement: .navigation) {
                 if model.showsReturnToLauncher {
-                    Button(NCLRT("ui.back.2")) { send("returnToLauncher", [:]) }
+                    Button(NCLRT("ui.back")) { send("returnToLauncher", [:]) }
                 }
             }
             ToolbarItem(placement: .primaryAction) {
@@ -253,8 +252,8 @@ private struct AccountWardrobeView: View {
 
     private func loginMenu(_ title: String, identifier: String) -> some View {
         Menu {
-            loginMethod(NCLRT("ui.genuine.microsoft.2"), icon: "person.crop.circle.badge.checkmark", action: "microsoft")
-            loginMethod(NCLRT("ui.the.third.party.signin"), icon: "network", action: "community")
+            loginMethod(NCLRT("ui.genuine.microsof"), icon: "person.crop.circle.badge.checkmark", action: "microsoft")
+            loginMethod(NCLRT("ui.the.hird.par.y.signin"), icon: "network", action: "community")
             loginMethod(NCLRT("ui.offline.login"), icon: "person.crop.square", action: "offline")
         } label: {
             Label(title, systemImage: "plus")
@@ -374,7 +373,9 @@ private final class AccountSheetModel: ObservableObject {
 
         message = nil
         if previous == .community { password = "" }
-        if page == .offline && previous != .required { player = "" }
+        if !pages.contains(page), nextValues["offline"] as? Bool == true {
+            player = nextValues["title"] as? String ?? ""
+        }
         if page == .community {
             let address = nextValues["api"] as? String ?? ""
             if previous != .required || !address.isEmpty { api = address }
@@ -403,7 +404,6 @@ private final class AccountSheetModel: ObservableObject {
 }
 
 private struct AccountSheetView: View {
-    @ObservedObject private var language = NCLRLanguageModel.shared
     @ObservedObject var model: AccountSheetModel
     let palette: NCLRAccountPalette
     let send: (String, NSDictionary) -> Void
@@ -472,7 +472,6 @@ private struct LegacyAccountDestination: View {
 }
 
 private struct AccountSheetContent: View {
-    @ObservedObject private var language = NCLRLanguageModel.shared
     @ObservedObject var model: AccountSheetModel
     @State private var confirmingOfflineCreation = false
     let page: AccountSheetPage
@@ -485,15 +484,15 @@ private struct AccountSheetContent: View {
             switch page {
             case .settings:
                 appearanceForm
-                    .alert(NCLRT("ui.account.removal.section.2"), isPresented: $model.confirmingRemoval) {
-                        Button(NCLRT("ui.account.removal.section"), role: .destructive) { send("removeConfirmed", [:]) }
+                    .alert(NCLRT("ui.accoun.removal.sec.ion"), isPresented: $model.confirmingRemoval) {
+                        Button(NCLRT("ui.accoun.removal.sec.ion"), role: .destructive) { send("removeConfirmed", [:]) }
                         Button(NCLRT("ui.cancel"), role: .cancel) {}
                     } message: {
                         Text(text("title"))
                     }
             case .offline:
                 appearanceForm
-                    .alert(NCLRT("ui.offline.accounts.are.only.for"), isPresented: $confirmingOfflineCreation) {
+                    .alert(NCLRT("ui.offline.accoun.s.are.only"), isPresented: $confirmingOfflineCreation) {
                         Button(NCLRT("ui.cancel"), role: .cancel) {}
                         Button(NCLRT("ui.confirm")) { send("create", ["player": model.player]) }
                     }
@@ -501,8 +500,8 @@ private struct AccountSheetContent: View {
                 accountForm {
                     feedback
                     Section {
-                        TextField(NCLRT("ui.verified.address"), text: $model.api,
-                                  prompt: Text(NCLRT("ui.https.region.name.api.yggdrasil")).foregroundColor(palette.secondary))
+                        TextField(NCLRT("ui.verified.address.2"), text: $model.api,
+                                  prompt: Text(NCLRT("ui.h.ps.region.name.api")).foregroundColor(palette.secondary))
                             .keyboardType(.URL)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
@@ -521,7 +520,7 @@ private struct AccountSheetContent: View {
             case .microsoft, .required:
                 accountForm {
                     feedback
-                    Text(page == .required ? text("detail") : NCLRT("ui.continue.with.a.microsoft.account"))
+                    Text(page == .required ? text("detail") : NCLRT("ui.con.inue.wi.h.a"))
                         .foregroundStyle(palette.foreground)
                         .listRowBackground(palette.surface)
                 }
@@ -573,24 +572,29 @@ private struct AccountSheetContent: View {
 
     private var title: String {
         switch page {
-        case .settings: return text("title")
-        case .offline: return NCLRT("ui.create.an.offline.account")
-        case .community: return NCLRT("ui.the.third.party.signin")
-        case .microsoft: return NCLRT("ui.microsoft.genuine.login")
-        case .required: return NCLRT("ui.log.in.to.your.official")
-        case .roles: return NCLRT("ui.select.game.character")
+        case .settings: return flag("offline") ? NCLRT("ui.edi.offline.accoun") : text("title")
+        case .offline: return NCLRT("ui.crea.e.an.offline.accoun")
+        case .community: return NCLRT("ui.the.hird.par.y.signin")
+        case .microsoft: return NCLRT("ui.genuine.microsof.login")
+        case .required: return NCLRT("ui.log.in.o.your.official")
+        case .roles: return NCLRT("ui.selec.game.charac.er")
         }
     }
 
     private var confirmation: (title: String, action: () -> Void)? {
         switch page {
-        case .offline: return (NCLRT("ui.create.and.use"), { confirmingOfflineCreation = true })
+        case .offline: return (NCLRT("ui.crea.e.and.use"), { confirmingOfflineCreation = true })
         case .community: return (NCLRT("ui.sign.in.and.use"), {
             send("communityStart", ["api": model.api, "user": model.user, "password": model.password])
         })
-        case .microsoft: return (NCLRT("ui.continue.to.login"), { send("microsoftStart", [:]) })
+        case .microsoft: return (NCLRT("ui.con.inue.o.login"), { send("microsoftStart", [:]) })
         case .required: return (NCLRT("ui.sign.in"), { send("microsoftStart", [:]) })
-        case .settings, .roles: return nil
+        case .settings:
+            guard flag("canEdit") else { return nil }
+            if flag("offline") { return (NCLRT("ui.save.he.change"), { send("saveOffline", ["player": model.player]) }) }
+            if flag("premium") && flag("changed") { return (NCLRT("ui.apply.skin"), { send("applySkin", [:]) }) }
+            return nil
+        case .roles: return nil
         }
     }
 
@@ -612,10 +616,45 @@ private struct AccountSheetContent: View {
         }
     }
 
-    private var appearanceForm: some View {
-        accountForm {
-            feedback
-            appearanceSections
+    @ViewBuilder private var appearanceForm: some View {
+        if let preview = model.values[page]?["preview"] as? UIView {
+            GeometryReader { proxy in
+                let width = max(0, proxy.size.width - 32)
+                let height = max(0, proxy.size.height - 20)
+                // The keyboard changes the available height. Keep the same text field
+                // and column widths while the editor scrolls above it.
+                let sceneWidth = min(width * 0.41, 312)
+                if width >= 480 {
+                    HStack(spacing: 16) {
+                        scene(preview, width: sceneWidth, height: min(height, sceneWidth * 1.55))
+                        ScrollView { editorControls }
+                            .frame(maxWidth: .infinity, maxHeight: height)
+                    }
+                    .frame(width: width, height: height)
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                } else {
+                    ScrollView {
+                        VStack(spacing: 14) {
+                            scene(preview, width: min(width, 312), height: min(width, 312) / 1.2)
+                            editorControls
+                        }
+                        .padding(16)
+                    }
+                }
+            }
+        } else {
+            accountForm {
+                feedback
+                Section {
+                    Text(NCLRT("ui.skins.and.capes.are.managed.2"))
+                        .foregroundStyle(palette.secondary)
+                        .listRowBackground(palette.surface)
+                }
+                Section(text("detail")) {
+                    accountActions
+                }
+                .listRowBackground(palette.surface)
+            }
         }
     }
 
@@ -623,77 +662,128 @@ private struct AccountSheetContent: View {
         Form(content: content).nclrLauncherScrollBackground()
     }
 
-    @ViewBuilder private var appearanceSections: some View {
-        if page == .offline {
-            Section {
-                TextField(NCLRT("ui.player.name"), text: $model.player,
-                          prompt: Text(NCLRT("ui.1.16.letters.numbers.or")).foregroundColor(palette.secondary))
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .listRowBackground(palette.surface)
+    private func scene(_ view: UIView, width: CGFloat, height: CGFloat) -> some View {
+        AccountPlayerPreview(view: view)
+            .frame(width: width, height: height)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(alignment: .bottom) {
+                Label(NCLRT("ui.drag.o.ro.a.e"), systemImage: "rotate.3d")
+                    .font(.caption2.weight(.medium)).foregroundStyle(.white)
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(Color.black.opacity(0.42), in: Capsule())
+                    .padding(.bottom, 6).allowsHitTesting(false)
             }
-        }
-        if page == .offline || flag("editableSkin") {
-            Section(NCLRT("ui.skin")) {
-                texture(NCLRT("ui.skin"), value: text("skin"), pick: "pickSkin", clear: flag("hasSkin") ? "clearSkin" : nil)
-                    .disabled(page == .settings && !flag("canEdit"))
-                Picker(NCLRT("ui.arm.model"), selection: Binding(
-                    get: { flag("slim") },
-                    set: { send("model", ["slim": $0]) }
-                )) {
-                    Text(NCLRT("ui.classic")).tag(false)
-                    Text(NCLRT("ui.slim.arms")).tag(true)
-                }
-                .disabled(!flag("canEditModel"))
-                .listRowBackground(palette.surface)
-            }
-        } else {
-            Section {
-                Text(NCLRT("ui.skins.and.capes.are.managed"))
-                    .foregroundStyle(palette.secondary)
-                    .listRowBackground(palette.surface)
-            }
-        }
-        if page == .offline || flag("offline") {
-            Section(page == .offline ? NCLRT("ui.cape.optional") : NCLRT("ui.cape")) {
-                texture(NCLRT("ui.cape"), value: text("cape"), pick: "pickCape", clear: flag("hasCape") ? "clearCape" : nil)
-                    .disabled(page == .settings && !flag("canEdit"))
-            }
-        }
-        if page == .settings {
-            Section {
-                if !flag("offline") {
-                    Button { send("relogin", [:]) } label: {
-                        Label(NCLRT("ui.sign.in.again"), systemImage: "arrow.clockwise")
+    }
+
+    private var editorControls: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            feedback
+            VStack(spacing: 0) {
+                HStack(spacing: 10) {
+                    Image(systemName: "person").frame(width: 20)
+                    if flag("premium") {
+                        Text(text("title")).lineLimit(1)
+                        Spacer()
+                        Text("Microsoft").font(.caption).foregroundStyle(palette.secondary)
+                    } else {
+                        TextField(NCLRT("ui.game.nickname"), text: $model.player,
+                                  prompt: Text(NCLRT("ui.nickname.1.16.charac.ers")).foregroundColor(palette.secondary))
+                            .keyboardType(.asciiCapable)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .accessibilityLabel(NCLRT("ui.game.nickname"))
                     }
-                    .listRowBackground(palette.surface)
                 }
-                Button(role: .destructive) { model.confirmingRemoval = true } label: {
-                    Label(NCLRT("ui.account.removal.section"), systemImage: "trash").foregroundStyle(.red)
+                .frame(minHeight: 46)
+                Divider()
+                texture(NCLRT("ui.skin"), icon: "tshirt", key: "skin", pick: "pickSkin",
+                        clear: flag("offline") && flag("hasSkin") ? "clearSkin" : nil)
+                Divider()
+                HStack {
+                    Text(NCLRT("ui.arm.model")).font(.subheadline)
+                    Spacer(minLength: 4)
+                    Picker(NCLRT("ui.arm.model"), selection: Binding(
+                        get: { flag("slim") },
+                        set: { send("model", ["slim": $0]) }
+                    )) {
+                        Text(NCLRT("ui.classic")).tag(false)
+                        Text(NCLRT("ui.slim")).tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(maxWidth: 190)
+                    .disabled(!flag("canEditModel"))
                 }
-                .listRowBackground(palette.surface)
-            } header: {
-                Text(text("detail"))
+                .frame(minHeight: 46)
+                Divider()
+                if flag("premium") {
+                    HStack {
+                        Label(NCLRT("ui.cape"), systemImage: "rectangle.portrait")
+                        Spacer()
+                        Text(flag("hasCape") ? NCLRT("ui.equipped.managed.by.an.official") : NCLRT("ui.managed.by.an.official.accoun"))
+                            .font(.caption).foregroundStyle(palette.secondary)
+                    }
+                    .frame(minHeight: 46)
+                } else {
+                    texture(NCLRT("ui.cape"), icon: "rectangle.portrait", key: "cape", pick: "pickCape",
+                            clear: flag("hasCape") ? "clearCape" : nil)
+                }
             }
+            .padding(.horizontal, 14)
+            .background(palette.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .disabled(!flag("canEdit"))
+            if !flag("canEdit") {
+                Text(flag("premium") ? NCLRT("ui.please.log.in.again.o") : NCLRT("ui.please.log.in.o.your.2"))
+                    .font(.caption).foregroundStyle(palette.secondary)
+            } else if !flag("canEditModel") {
+                Text(NCLRT("ui.af.er.impor.ing.a"))
+                    .font(.caption).foregroundStyle(palette.secondary)
+            }
+            if page == .settings {
+                HStack(spacing: 16) { accountActions }
+                    .font(.subheadline)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+        }
+        .foregroundStyle(palette.foreground)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var accountActions: some View {
+        if !flag("offline") {
+            Button { send("relogin", [:]) } label: {
+                Label(NCLRT("ui.sign.in.again"), systemImage: "arrow.clockwise")
+            }
+        }
+        Button(role: .destructive) { model.confirmingRemoval = true } label: {
+            Label(NCLRT("ui.accoun.removal.sec.ion"), systemImage: "trash").foregroundStyle(.red)
         }
     }
 
-    @ViewBuilder private func texture(_ name: String, value: String, pick: String, clear: String?) -> some View {
-        Button { send(pick, [:]) } label: {
-            Label {
-                VStack(alignment: .leading) {
-                    Text(NCLRT("ui.select.png"))
-                    Text(value).font(.caption).foregroundStyle(palette.secondary)
+    private func texture(_ name: String, icon: String, key: String, pick: String, clear: String?) -> some View {
+        HStack(spacing: 6) {
+            Button { send(pick, [:]) } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: icon).frame(width: 20)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(name).font(.subheadline)
+                        Text(text(key)).font(.caption).foregroundStyle(palette.secondary)
+                            .lineLimit(1).truncationMode(.middle)
+                    }
+                    Spacer(minLength: 2)
+                    Text(NCLRT("ui.impor.png")).font(.subheadline.weight(.medium)).fixedSize()
                 }
-            } icon: {
-                Image(systemName: "photo")
+                .frame(minHeight: 54)
+                .contentShape(Rectangle())
             }
-        }
-        .accessibilityLabel(String(format: NCLRT("ui.account.choose.png"), String(describing: name), String(describing: value)))
-        .listRowBackground(palette.surface)
-        if let clear {
-            Button(String(format: NCLRT("ui.account.clear.value"), String(describing: name)), role: .destructive) { send(clear, [:]) }
-                .listRowBackground(palette.surface)
+            .buttonStyle(.plain)
+            .accessibilityLabel(String(format: NCLRT("ui.account.choose.png"), name, text(key)))
+            if let clear {
+                Button { send(clear, [:]) } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(palette.secondary)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .accessibilityLabel(String(format: NCLRT("ui.clear.name"), name))
+            }
         }
     }
 

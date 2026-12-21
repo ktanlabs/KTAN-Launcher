@@ -388,6 +388,21 @@ pub extern "C" fn horizon_ios_text_commit(value: *const c_char) {
     let _ = value;
 }
 
+/// Keyboard edges and safe insets as fractions of the game view height.
+/// Equal edges clear the keyboard when it leaves the window.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_set_keyboard_frame(
+    top: f64,
+    bottom: f64,
+    safe_top: f64,
+    safe_bottom: f64,
+) {
+    #[cfg(target_os = "ios")]
+    horizon_client::chat::set_ios_keyboard_frame([top, bottom, safe_top, safe_bottom]);
+    #[cfg(not(target_os = "ios"))]
+    let _ = (top, bottom, safe_top, safe_bottom);
+}
+
 /// Hands the text-input view to the UIKit shell. While these hooks are
 /// installed, `set_ime_allowed` shows the shell's IME-capable view (a real
 /// UITextView, so a Chinese keyboard can compose) instead of winit's plain
@@ -516,8 +531,8 @@ pub extern "C" fn horizon_ios_self_test() -> i32 {
     }
 }
 
-/// Starts the real game. The caller must not have called `UIApplicationMain`:
-/// winit's iOS backend owns that call and the app's lifecycle.
+/// Starts the game on the launcher's UIKit main thread. A container may
+/// have started that thread with a much smaller stack than our IPA requests.
 ///
 /// `resources` must point at a directory prepared by `horizon-prepare`;
 /// `game_dir` must be writable (the app's Documents directory).
@@ -526,6 +541,20 @@ pub extern "C" fn horizon_ios_run(resources: *const c_char, game_dir: *const c_c
     if resources.is_null() || game_dir.is_null() {
         return 2;
     }
+    #[cfg(target_os = "ios")]
+    {
+        horizon_guest_stack::run_ios_main(|| run_engine(resources, game_dir)).unwrap_or_else(|error| {
+            eprintln!("Horizon: iOS main stack unavailable: {error}");
+            5
+        })
+    }
+    #[cfg(not(target_os = "ios"))]
+    run_engine(resources, game_dir)
+}
+
+// Keep the startup frame off the host stack even with release LTO.
+#[inline(never)]
+fn run_engine(resources: *const c_char, game_dir: *const c_char) -> i32 {
     let resources = match unsafe { CStr::from_ptr(resources) }.to_str() {
         Ok(path) => PathBuf::from(path),
         Err(_) => return 2,

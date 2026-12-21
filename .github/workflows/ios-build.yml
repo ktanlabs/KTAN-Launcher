@@ -47,6 +47,12 @@ jobs:
         env:
           HORIZON_DIR: ${{ runner.temp }}/horizon
         run: bash scripts/prepare-horizon.sh
+      - name: Regression - game launch on a 1 MiB host stack
+        env:
+          HORIZON_DIR: ${{ runner.temp }}/horizon
+        run: |
+          cargo +1.100.0 test --manifest-path "$HORIZON_DIR/Cargo.toml" \
+            -p horizon-guest-stack --features mobile-verifier --lib -- tests::
       - name: P1 - frozen imports and ABI surface gate
         env:
           HORIZON_DIR: ${{ runner.temp }}/horizon
@@ -129,7 +135,7 @@ jobs:
             MAIN_SOURCE="$PWD/ios/main_l1.m" \
             INFO_PLIST="$PWD/ios/Info-launcher.plist" \
             BUNDLE_ID=dev.zrxmaxlnx.nclr \
-            IPA_NAME=NCLR-V2.0.1-unsigned.ipa \
+            IPA_NAME=NCLR-V2.0.5-unsigned.ipa \
             ICON_DIR="$PWD/ios/icons" \
             RESOURCE_DIR="" SHIP_BUNDLE="" \
             WASM_STD_DIR="$PWD/ios/wasm-std" \
@@ -138,7 +144,7 @@ jobs:
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NCLR-V2.0.1-unsigned
+          name: NCLR-V2.0.5-unsigned
           path: |
             dist-nclr/*.ipa
             dist-nclr/*.manifest.json
