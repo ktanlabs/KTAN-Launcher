@@ -9,7 +9,7 @@ final class NCLRLanguageModel: ObservableObject {
 
     private init() {
         NotificationCenter.default.addObserver(
-            forName: Notification.Name(NCLRLanguageDidChangeNotification),
+            forName: NCLRLanguageDidChangeNotification,
             object: nil, queue: .main
         ) { [weak self] _ in
             self?.revision += 1
