@@ -2143,11 +2143,12 @@ static NSString *NCLRTouchpadKeysTitle(NSArray<NSString *> *keys) {
 }
 
 - (void)showTriggerGuide {
-    UIAlertController *guide = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.key.configuration.guide") message:
-        NCLRT(@"ui.click.like.a.keyboard.tap")
-        NCLRT(@"ui.hold.tap.once.to.lock")
-        NCLRT(@"ui.auto.tap.tap.once.to")
-        NCLRT(@"ui.swipe.the.screen.while.holding.2")
+    NSString *message = [NSString stringWithFormat:@"%@%@%@%@",
+        NCLRT(@"ui.click.like.a.keyboard.tap"),
+        NCLRT(@"ui.hold.tap.once.to.lock"),
+        NCLRT(@"ui.auto.tap.tap.once.to"),
+        NCLRT(@"ui.swipe.the.screen.while.holding.2")];
+    UIAlertController *guide = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.key.configuration.guide") message:message
         preferredStyle:UIAlertControllerStyleAlert];
     [guide addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.got.it") style:UIAlertActionStyleDefault handler:nil]];
     [self presentViewController:guide animated:!UIAccessibilityIsReduceMotionEnabled() completion:nil];
