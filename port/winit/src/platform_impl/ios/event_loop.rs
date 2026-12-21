@@ -8,10 +8,11 @@ use core_foundation::base::{CFIndex, CFRelease};
 use core_foundation::date::CFAbsoluteTimeGetCurrent;
 use core_foundation::runloop::{
     kCFRunLoopAfterWaiting, kCFRunLoopBeforeWaiting, kCFRunLoopCommonModes, kCFRunLoopDefaultMode,
-    kCFRunLoopExit, CFRunLoopActivity, CFRunLoopAddObserver, CFRunLoopAddSource, CFRunLoopGetMain,
-    CFRunLoopObserverCreate, CFRunLoopObserverInvalidate, CFRunLoopObserverRef,
+    kCFRunLoopExit, CFRunLoopActivity, CFRunLoopAddObserver, CFRunLoopAddSource, CFRunLoopAddTimer,
+    CFRunLoopGetMain, CFRunLoopObserverCreate, CFRunLoopObserverInvalidate, CFRunLoopObserverRef,
     CFRunLoopSourceContext, CFRunLoopSourceCreate, CFRunLoopSourceInvalidate, CFRunLoopSourceRef,
-    CFRunLoopSourceSignal, CFRunLoopWakeUp,
+    CFRunLoopSourceSignal, CFRunLoopTimerCreate, CFRunLoopTimerInvalidate, CFRunLoopTimerRef,
+    CFRunLoopWakeUp,
 };
 use objc2::rc::Retained;
 use objc2::{msg_send_id, ClassType};
@@ -149,11 +150,26 @@ extern "C" fn resume_after_launch(
     // processing makes winit queue another redraw and trips its state
     // assertion. Wait for a run-loop wakeup with no redraw in progress.
     if app_state::AppState::is_processing_redraws(mtm) {
+        eprintln!("winit: iOS late-start: redraw still in progress, waiting");
         return;
     }
     unsafe { CFRunLoopObserverInvalidate(observer) };
     app_state::set_late_start(false);
     eprintln!("winit: iOS late-start: delivering Resumed");
+    app_state::handle_nonuser_event(mtm, EventWrapper::StaticEvent(Event::Resumed));
+}
+
+extern "C" fn force_resume_after_launch(
+    timer: CFRunLoopTimerRef,
+    _: *mut c_void,
+) {
+    unsafe { CFRunLoopTimerInvalidate(timer) };
+    let Some(mtm) = MainThreadMarker::new() else { return };
+    if !app_state::is_late_start() {
+        return;
+    }
+    eprintln!("winit: iOS late-start: forcing Resumed after timeout");
+    app_state::set_late_start(false);
     app_state::handle_nonuser_event(mtm, EventWrapper::StaticEvent(Event::Resumed));
 }
 
@@ -373,6 +389,22 @@ impl<T: 'static> EventLoop<T> {
                 )
             };
             unsafe { CFRunLoopAddObserver(CFRunLoopGetMain(), observer, kCFRunLoopCommonModes) };
+            // Fallback: if the observer never gets a chance to deliver Resumed
+            // (for example because the run loop never idles or the redraw flag
+            // stays set), deliver it after a short delay so the app does not
+            // hang on the launch screen.
+            let fallback = unsafe {
+                CFRunLoopTimerCreate(
+                    ptr::null_mut(),
+                    CFAbsoluteTimeGetCurrent() + 2.0,
+                    0.0,
+                    0,
+                    0,
+                    force_resume_after_launch,
+                    ptr::null_mut(),
+                )
+            };
+            unsafe { CFRunLoopAddTimer(CFRunLoopGetMain(), fallback, kCFRunLoopCommonModes) };
             std::mem::forget(self);
             loop {
                 unsafe { core_foundation::runloop::CFRunLoopRun(); }

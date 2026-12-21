@@ -3512,7 +3512,7 @@ static NSString *NCLRModSwitchesPath(void) {
 #pragma mark - WASM memory
 
 static NSString *const kNCLRWasmMemoryMibKey = @"NCLRWasmMemoryMib";
-static NSInteger const kNCLRWasmMemoryDefaultMib = 1024;
+    static NSInteger const kNCLRWasmMemoryDefaultMib = 512;
 static NSInteger const kNCLRWasmMemoryStepMib = 256;
 static NSInteger const kNCLRWasmMemoryMinimumMib = 256;
 static NSInteger const kNCLRWasmMemoryMaximumMib = 4096;
@@ -6325,8 +6325,14 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     double terrainLimit = terrainMemory.available_mb > 0.0
         ? terrainMemory.footprint_mb + terrainMemory.available_mb : 0.0;
     char physicalMiB[32], limitMiB[32];
-    snprintf(physicalMiB, sizeof physicalMiB, "%.0f", NCLRLaunchProbePhysicalMB);
-    snprintf(limitMiB, sizeof limitMiB, "%.0f", terrainLimit);
+    // Keep iOS on the conservative terrain tier even on larger devices: the
+    // system's reported headroom is not reliable inside LiveContainer.
+    double physicalForBudget = NCLRLaunchProbePhysicalMB;
+    if (physicalForBudget <= 0.0 || physicalForBudget > 3072.0) physicalForBudget = 3072.0;
+    double limitForBudget = terrainLimit;
+    if (limitForBudget <= 0.0 || limitForBudget > 1800.0) limitForBudget = 1800.0;
+    snprintf(physicalMiB, sizeof physicalMiB, "%.0f", physicalForBudget);
+    snprintf(limitMiB, sizeof limitMiB, "%.0f", limitForBudget);
     setenv("NCLR_PHYSICAL_MIB", physicalMiB, 1);
     setenv("NCLR_LIMIT_MIB", limitMiB, 1);
     int result = horizon_ios_run(resources.UTF8String, game.UTF8String);
