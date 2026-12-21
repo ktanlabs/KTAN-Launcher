@@ -5086,7 +5086,9 @@ static void NCLRFetchTexture(NSDictionary *entry, void (^completion)(UIImage *))
 
 static NSString *const NCLRSelectedAccountKey = @"NCLRSelectedAccount";
 static NSString *const NCLRAccountsKey = @"NCLRSavedOnlineAccounts";
-static NSString *const NCLRMicrosoftRequiredMessage = NCLRT(@"ui.please.log.in.with.the");
+static NSString *NCLRMicrosoftRequiredMessage(void) {
+    return NCLRT(@"ui.please.log.in.with.the");
+}
 
 static NSString *NCLRAccountID(NSString *type, NSString *identifier) {
     return [NSString stringWithFormat:@"%@:%@", type, identifier];
@@ -6645,7 +6647,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
         return;
     }
     if (!microsoft && !([type isEqual:@"offline"] ? auth.canUseOfflineAccounts : auth.canUseAlternativeAccounts)) {
-        [self showAccountRequired:NCLRMicrosoftRequiredMessage];
+        [self showAccountRequired:NCLRMicrosoftRequiredMessage()];
         return;
     }
     NSDictionary *offlineProfile = [type isEqual:@"offline"] ? account : nil;
@@ -7508,7 +7510,7 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
 - (void)authorizeOffline:(BOOL)offline then:(void (^)(void))next {
     if (offline ? NCLRAuth.shared.canUseOfflineAccounts : NCLRAuth.shared.canUseAlternativeAccounts) { next(); return; }
     self.premiumContinuation = next;
-    [self showSheet:@"required" values:@{@"detail": NCLRMicrosoftRequiredMessage}];
+    [self showSheet:@"required" values:@{@"detail": NCLRMicrosoftRequiredMessage()}];
 }
 
 - (void)showMicrosoftLogin {
@@ -7880,7 +7882,7 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
 
 - (BOOL)updateOfflineSkinPath:(NSString *)path slim:(BOOL)slim {
     if (!NCLRAuth.shared.canUseOfflineAccounts) {
-        [self showSkinMessage:NCLRMicrosoftRequiredMessage];
+        [self showSkinMessage:NCLRMicrosoftRequiredMessage()];
         return NO;
     }
     if (!NCLRSaveOfflineProfile(self.detailAccount, path, slim)) {
@@ -7903,7 +7905,7 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
         return;
     }
     if (!NCLRAuth.shared.canUseOfflineAccounts) {
-        [self showSkinMessage:NCLRMicrosoftRequiredMessage];
+        [self showSkinMessage:NCLRMicrosoftRequiredMessage()];
         return;
     }
     NSDictionary *texture = data ? NCLRWriteImportedSkin(data, NCLRT(@"ui.cape"), NO) : nil;
