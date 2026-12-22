@@ -11,9 +11,9 @@ private enum NCLRResourceKind: Int, CaseIterable, Codable, Hashable, Identifiabl
     var id: Int { rawValue }
     var title: String {
         switch self {
-        case .mods: NCLRT("ui.mods")
-        case .shaders: NCLRT("ui.shaders")
-        case .resourcePacks: NCLRT("ui.resource.packs")
+        case .mods: NCLRT("ui.mods.1")
+        case .shaders: NCLRT("ui.shaders.1")
+        case .resourcePacks: NCLRT("ui.resource.packs.1")
         }
     }
     var source: NCLRResourceSource { self == .mods ? .community : .modrinth }
@@ -106,10 +106,10 @@ private enum NCLRResourceSort: String, CaseIterable, Codable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .downloads: NCLRT("ui.downloads.2")
-        case .popular: NCLRT("ui.popular")
-        case .updated: NCLRT("ui.recently.updated")
-        case .newest: NCLRT("ui.newest")
+        case .downloads: NCLRT("ui.downloads.1")
+        case .popular: NCLRT("ui.popular.1")
+        case .updated: NCLRT("ui.recently.updated.1")
+        case .newest: NCLRT("ui.newest.1")
         }
     }
 }
@@ -123,11 +123,11 @@ private enum NCLRAPIError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidURL: NCLRT("ui.the.resource.source.returned.an")
-        case .invalidResponse: NCLRT("ui.the.resource.source.returned.unreadable")
-        case let .http(code, message): message ?? String(format: NCLRT("ui.download.network.error.code"), String(describing: code))
-        case .missingFileHash: NCLRT("ui.the.source.does.not.provide")
-        case .invalidProjectType: NCLRT("ui.the.item.type.returned.by")
+        case .invalidURL: NCLRT("ui.the.resource.source.returned.an.1")
+        case .invalidResponse: NCLRT("ui.the.resource.source.returned.unreadable.1")
+        case let .http(code, message): message ?? String(format: NCLRT("ui.network.request.failed.http"), code)
+        case .missingFileHash: NCLRT("ui.the.source.does.not.provide.1")
+        case .invalidProjectType: NCLRT("ui.the.item.type.returned.by.1")
         }
     }
 }
@@ -165,7 +165,7 @@ private enum NCLRHTTPClient {
 
     static let userAgent: String = {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
-        return "KTAN Launcher/\(version) (https://nclauncher.top; iOS native)"
+        return "NCLR/\(version) (https://nclauncher.top; iOS native)"
     }()
 
     private static func requestJSON(_ request: URLRequest,
@@ -422,7 +422,7 @@ private final class NCLRCommunityProvider: NCLRResourceProvider {
         return NCLRResourceDetails(resource: detailsResource,
             description: NCLRResourceParsing.string(project["description"]) ?? detailsResource.summary,
             license: license, gallery: screenshots, versions: versions,
-            dependencies: dependencies, sourceName: NCLRT("ui.ktan.launcher.module.community"))
+            dependencies: dependencies, sourceName: NCLRT("ui.ktan.launcher.module.community.1"))
     }
 
     private func versions(for slug: String) async throws -> [NCLRResourceVersion] {
@@ -580,13 +580,13 @@ private enum NCLRDownloadState: String, Codable, CaseIterable, Hashable {
 
     var title: String {
         switch self {
-        case .queued: NCLRT("ui.waiting")
-        case .downloading: NCLRT("ui.downloading")
-        case .verifying: NCLRT("ui.verifying")
-        case .installing: NCLRT("ui.installing")
-        case .completed: NCLRT("ui.completed")
-        case .failed: NCLRT("ui.failed")
-        case .cancelled: NCLRT("ui.cancelled")
+        case .queued: NCLRT("ui.waiting.1")
+        case .downloading: NCLRT("ui.downloading.1")
+        case .verifying: NCLRT("ui.verifying.1")
+        case .installing: NCLRT("ui.installing.1")
+        case .completed: NCLRT("ui.completed.1")
+        case .failed: NCLRT("ui.failed.1")
+        case .cancelled: NCLRT("ui.cancelled.1")
         }
     }
     var isTerminal: Bool { self == .completed || self == .failed || self == .cancelled }
@@ -703,6 +703,7 @@ private struct NCLRDownloadJob: Codable, Identifiable, Hashable {
     var bytesPerSecond: Double
     var error: String?
     var resumeDataPath: String?
+    var foregroundRetry: Bool? = nil
     var automaticRetries: Int? = nil
     var taskNumber: Int? = nil
     var retryStaged: Bool? = nil
@@ -748,6 +749,12 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
     private let stateFile: URL
     private let stagingRoot: URL
     private let communityStagingRoot: URL
+    private lazy var foregroundSession: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpMaximumConnectionsPerHost = 3
+        configuration.timeoutIntervalForRequest = 60
+        return URLSession(configuration: configuration, delegate: self, delegateQueue: session.delegateQueue)
+    }()
     private lazy var session: URLSession = {
         let configuration = URLSessionConfiguration.background(withIdentifier: Self.sessionIdentifier)
         configuration.sessionSendsLaunchEvents = true
@@ -772,6 +779,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         super.init()
         loadJobs()
         _ = session
+        _ = foregroundSession
         session.getAllTasks { [weak self] tasks in
             guard let self else { return }
             let active = Set(tasks.compactMap(\.taskDescription))
@@ -790,7 +798,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
                         recovery.append(id)
                     } else {
                         job.state = .failed
-                        job.error = NCLRT("ui.the.download.task.has.been")
+                        job.error = NCLRT("ui.the.download.task.has.been.1")
                         self.jobs[id] = job
                     }
                 case .verifying, .installing:
@@ -839,6 +847,11 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
             lock.unlock(); return
         }
         job.automaticRetries = 0
+        if job.foregroundRetry == true {
+            if let path = job.resumeDataPath { try? fileManager.removeItem(atPath: path) }
+            job.resumeDataPath = nil
+            job.foregroundRetry = nil
+        }
         let staged = job.retryStaged == true && fileManager.fileExists(atPath: job.stagePath)
         job.state = staged ? .verifying : .queued
         job.error = nil
@@ -864,7 +877,8 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         persistLocked()
         lock.unlock()
         guard wasDownloading else { publish(); return }
-        session.getAllTasks { [weak self] tasks in
+        let owner = job.foregroundRetry == true ? foregroundSession : session
+        owner.getAllTasks { [weak self] tasks in
             guard let self,
                   let task = tasks.first(where: { $0.taskDescription == id && (number == nil || $0.taskIdentifier == number) }) as? URLSessionDownloadTask else {
                 self?.publish(); return
@@ -907,6 +921,19 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         guard var job = jobs[id], job.state == .queued, previous == nil || job.taskNumber == previous else {
             lock.unlock(); return
         }
+        do {
+            let directory = URL(fileURLWithPath: job.stagePath).deletingLastPathComponent()
+            try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+        } catch {
+            let ns = error as NSError
+            job.state = .failed
+            job.error = String(format: NCLRT("ui.unable.to.create.download.directory"), ns.domain, ns.code, ns.localizedDescription)
+            jobs[id] = job
+            persistLocked()
+            lock.unlock()
+            publish()
+            return
+        }
         job.state = .downloading
         job.error = nil
         job.totalBytes = max(job.fileSize, job.totalBytes)
@@ -922,8 +949,9 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         var request = URLRequest(url: job.downloadURL, cachePolicy: .reloadIgnoringLocalCacheData,
                                  timeoutInterval: 60)
         request.setValue(NCLRHTTPClient.userAgent, forHTTPHeaderField: "User-Agent")
-        let task = resumeData.map { session.downloadTask(withResumeData: $0) }
-            ?? session.downloadTask(with: request)
+        let owner = job.foregroundRetry == true ? foregroundSession : session
+        let task = resumeData.map { owner.downloadTask(withResumeData: $0) }
+            ?? owner.downloadTask(with: request)
         task.taskDescription = id
         job.taskNumber = task.taskIdentifier
         jobs[id] = job
@@ -981,6 +1009,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         let now = Date()
         lock.lock()
         guard let active = jobs[id], active.state == .downloading,
+              (active.foregroundRetry == true) == (session === foregroundSession),
               active.taskNumber == nil || active.taskNumber == downloadTask.taskIdentifier else {
             lock.unlock(); return
         }
@@ -1033,6 +1062,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         guard let id = downloadTask.taskDescription else { return }
         lock.lock()
         guard var job = jobs[id], job.state == .downloading,
+              (job.foregroundRetry == true) == (session === foregroundSession),
               job.taskNumber == nil || job.taskNumber == downloadTask.taskIdentifier else { lock.unlock(); return }
         if job.source == .community, let response = downloadTask.response as? HTTPURLResponse {
             let code = response.statusCode
@@ -1043,7 +1073,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
                 if let path = job.resumeDataPath { try? fileManager.removeItem(atPath: path) }
                 job.resumeDataPath = nil
                 let wait = Int(response.value(forHTTPHeaderField: "Retry-After") ?? "") ?? 0
-                retryLocked(job, reason: String(format: NCLRT("ui.mod.download.failed.http"), String(describing: code)), retryAfter: wait)
+                retryLocked(job, reason: String(format: NCLRT("ui.module.download.failed.http.please"), code), retryAfter: wait)
                 return
             }
         }
@@ -1054,7 +1084,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         do {
             if let response = downloadTask.response as? HTTPURLResponse,
                !(200..<300).contains(response.statusCode) {
-                throw NCLRAPIError.http(response.statusCode, NCLRT("ui.the.resource.server.returned.a"))
+                throw NCLRAPIError.http(response.statusCode, NCLRT("ui.the.resource.server.returned.a.1"))
             }
             try fileManager.createDirectory(at: stageURL.deletingLastPathComponent(),
                                              withIntermediateDirectories: true)
@@ -1072,7 +1102,8 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
             if let resume = job.resumeDataPath { try? fileManager.removeItem(atPath: resume) }
             processInBackground(id)
         } catch {
-            fail(id, error: error.localizedDescription)
+            let ns = error as NSError
+            fail(id, error: String(format: NCLRT("ui.failed.to.download.to.temporary"), ns.domain, ns.code, ns.localizedDescription))
         }
     }
 
@@ -1080,6 +1111,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         guard let id = task.taskDescription, let error else { return }
         lock.lock()
         guard var job = jobs[id], job.state == .downloading,
+              (job.foregroundRetry == true) == (session === foregroundSession),
               job.taskNumber == nil || job.taskNumber == task.taskIdentifier else {
             lock.unlock(); return
         }
@@ -1091,6 +1123,25 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         let resumed = job.resumeDataPath != nil
         if let path = job.resumeDataPath { try? fileManager.removeItem(atPath: path) }
         job.resumeDataPath = nil
+        let createFailed = ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCannotCreateFile
+        if job.source == .community && createFailed {
+            // A background daemon failure can persist across retries with resume data.
+            if job.foregroundRetry != true {
+                job.foregroundRetry = true
+                job.bytesReceived = 0
+                job.automaticRetries = 0
+                retryLocked(job, reason: NCLRT("ui.the.backend.cannot.create.the"))
+                return
+            }
+            job.state = .failed
+            job.bytesPerSecond = 0
+            job.error = String(format: NCLRT("ui.foreground.download.cannot.create.file"), ns.domain, ns.code)
+            jobs[id] = job
+            persistLocked()
+            lock.unlock()
+            publish()
+            return
+        }
         if !resumed, let data = ns.userInfo[NSURLSessionDownloadTaskResumeData] as? Data {
             let url = resumeURL(id)
             do {
@@ -1100,7 +1151,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         }
         jobs[id] = job
         if job.source == .community && (transient || resumed) {
-            retryLocked(job, reason: NCLRT("ui.mod.download.in.errup.ed") + error.localizedDescription)
+            retryLocked(job, reason: NCLRT("ui.mod.download.interrupted") + error.localizedDescription)
             return
         }
         job.state = .failed
@@ -1125,7 +1176,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         lock.unlock()
         publish()
         guard retry else { return }
-        let delay = max(retryAfter, [2, 5, 10][count])
+        let delay = max(retryAfter, [2, 5, 10][count]) + (retryAfter > 0 ? Int.random(in: 0...4) : 0)
         let id = job.id
         let number = job.taskNumber
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + .seconds(delay)) { [weak self] in
@@ -1168,7 +1219,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
             return
         }
         guard fileManager.fileExists(atPath: job.stagePath) else {
-            fail(id, error: NCLRT("ui.when.the.app.was.restarted"))
+            fail(id, error: NCLRT("ui.when.the.app.was.restarted.1"))
             return
         }
         mutate(id) { $0.state = .verifying; $0.error = nil }
@@ -1207,28 +1258,28 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
             let actualSize = (attributes[.size] as? NSNumber)?.int64Value ?? -1
             guard actualSize > 0, actualSize <= (1 << 30),
                   job.fileSize <= 0 || actualSize == job.fileSize else {
-                throw NCLRAPIError.http(422, NCLRT("ui.the.size.of.the.downloaded"))
+                throw NCLRAPIError.http(422, NCLRT("ui.the.size.of.the.downloaded.1"))
             }
             mutate(id) { $0.state = .verifying; $0.bytesReceived = actualSize; $0.totalBytes = actualSize }
 
             if job.source == .community {
                 let digest = try NCLRFileHash.digest(file: stage, algorithm: "sha256")
                 guard digest.caseInsensitiveCompare(job.expectedHash) == .orderedSame else {
-                    throw NCLRAPIError.http(422, NCLRT("ui.module.file.verifica.ion.failed"))
+                    throw NCLRAPIError.http(422, NCLRT("ui.module.file.verification.failed.please"))
                 }
                 mutate(id) { $0.retryStaged = true }
                 try await installCommunity(job, stage: stage)
             } else {
                 let digest = try NCLRFileHash.digest(file: stage, algorithm: job.hashAlgorithm)
                 guard digest.caseInsensitiveCompare(job.expectedHash) == .orderedSame else {
-                    throw NCLRAPIError.http(422, NCLRT("ui.file.verification.failed.installation.reje"))
+                    throw NCLRAPIError.http(422, NCLRT("ui.file.verification.failed.installation.reje.1"))
                 }
                 guard job.fileName.lowercased().hasSuffix(".zip") else {
-                    throw NCLRAPIError.http(415, NCLRT("ui.modrinth.shaders.and.resource.packs"))
+                    throw NCLRAPIError.http(415, NCLRT("ui.modrinth.shaders.and.resource.packs.1"))
                 }
                 var archiveError: NSString?
                 guard NCLRCommunityValidateResourceArchive(stage.path, &archiveError) else {
-                    throw NCLRAPIError.http(422, archiveError as String? ?? NCLRT("ui.package.security.check.failed"))
+                    throw NCLRAPIError.http(422, archiveError as String? ?? NCLRT("ui.compressed.package.security.check.failed"))
                 }
                 mutate(id) { $0.state = .installing }
                 try installModrinth(job, stage: stage)
@@ -1241,7 +1292,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
             }
         } catch {
             if allJobs().contains(where: { $0.id == id && $0.retryStaged == true }) {
-                fail(id, error: NCLRT("ui.pre.ins.alla.ion.check") + error.localizedDescription)
+                fail(id, error: NCLRT("ui.pre.installation.check.failed.the") + error.localizedDescription)
             } else {
                 try? fileManager.removeItem(at: stage)
                 fail(id, error: error.localizedDescription)
@@ -1283,7 +1334,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         if let type = try? fileManager.attributesOfItem(atPath: directory.path)[.type] as? FileAttributeType,
            type != .typeDirectory {
-            throw NCLRAPIError.http(409, NCLRT("ui.the.resource.installation.directory.is"))
+            throw NCLRAPIError.http(409, NCLRT("ui.the.resource.installation.directory.is.1"))
         }
 
         let existing = NCLRInstalledCatalog.get(source: .modrinth, projectID: job.projectID)
@@ -1297,7 +1348,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
                 try ensureRegularFile(candidate)
                 let oldHash = try NCLRFileHash.digest(file: candidate, algorithm: existing.hashAlgorithm)
                 guard oldHash.caseInsensitiveCompare(existing.hash) == .orderedSame else {
-                    throw NCLRAPIError.http(409, NCLRT("ui.the.local.resource.has.been"))
+                    throw NCLRAPIError.http(409, NCLRT("ui.the.local.resource.has.been.1"))
                 }
                 targetName = existing.fileName
                 previousURL = candidate
@@ -1320,7 +1371,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         let copiedHash = try NCLRFileHash.digest(file: stagingCopy, algorithm: job.hashAlgorithm)
         guard copiedHash.caseInsensitiveCompare(job.expectedHash) == .orderedSame else {
             try? fileManager.removeItem(at: stagingCopy)
-            throw NCLRAPIError.http(422, NCLRT("ui.verification.failed.after.copying.the"))
+            throw NCLRAPIError.http(422, NCLRT("ui.verification.failed.after.copying.the.1"))
         }
 
         var oldMoved = false
@@ -1330,7 +1381,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
                 try fileManager.moveItem(at: previousURL, to: backup)
                 oldMoved = true
             } else if fileManager.fileExists(atPath: target.path) {
-                throw NCLRAPIError.http(409, NCLRT("ui.the.target.file.already.exists"))
+                throw NCLRAPIError.http(409, NCLRT("ui.the.target.file.already.exists.1"))
             }
             try fileManager.moveItem(at: stagingCopy, to: target)
             newFilePromoted = true
@@ -1346,18 +1397,18 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
             var recoveryNote: String?
             if newFilePromoted {
                 do { try fileManager.removeItem(at: target) }
-                catch { recoveryNote = String(format: NCLRT("ui.download.remove.files.error"), String(describing: error.localizedDescription)) }
+                catch { recoveryNote = String(format: NCLRT("ui.unable.to.remove.files.from"), error.localizedDescription) }
             }
             if oldMoved {
                 do { try fileManager.moveItem(at: backup, to: target) }
                 catch {
-                    recoveryNote = String(format: NCLRT("ui.download.backup.error"), String(describing: backup.lastPathComponent), String(describing: error.localizedDescription))
+                    recoveryNote = String(format: NCLRT("ui.old.resources.are.still.stored"), backup.lastPathComponent, error.localizedDescription)
                 }
             }
             try? fileManager.removeItem(at: stagingCopy)
             if let recoveryNote {
                 throw NSError(domain: "NCLRDownloadCenter", code: 1, userInfo: [
-                    NSLocalizedDescriptionKey: String(format: NCLRT("ui.download.install.failed.details"), String(describing: error.localizedDescription), String(describing: recoveryNote))
+                    NSLocalizedDescriptionKey: String(format: NCLRT("ui.installation.failed.n"), error.localizedDescription, recoveryNote)
                 ])
             }
             throw error
@@ -1391,7 +1442,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
     private func ensureRegularFile(_ url: URL) throws {
         let attributes = try fileManager.attributesOfItem(atPath: url.path)
         guard attributes[.type] as? FileAttributeType == .typeRegular else {
-            throw NCLRAPIError.http(409, NCLRT("ui.the.resource.path.is.not"))
+            throw NCLRAPIError.http(409, NCLRT("ui.the.resource.path.is.not.1"))
         }
     }
 }
@@ -1798,9 +1849,9 @@ private final class NCLRDownloadCenterModel: ObservableObject {
     func installedSummary(for resource: NCLRResource) -> String? {
         guard let association = association(for: resource) else { return nil }
         if let update = updateVersions[association.id] {
-            return String(format: NCLRT("ui.download.update.available.version"), String(describing: update.version))
+            return String(format: NCLRT("ui.can.be.updated.to"), update.version)
         }
-        return String(format: NCLRT("ui.download.installed.version"), String(describing: association.version))
+        return String(format: NCLRT("ui.installed.3"), association.version)
     }
 
     func refreshAssociations() { associationRevision += 1 }
@@ -1814,12 +1865,12 @@ private final class NCLRDownloadCenterModel: ObservableObject {
         do {
             guard version.available else { throw NCLRAPIError.missingFileHash }
             guard version.fileSize > 0, version.fileSize <= 1 << 30 else {
-                throw NCLRAPIError.http(413, NCLRT("ui.the.file.exceeds.this.device"))
+                throw NCLRAPIError.http(413, NCLRT("ui.the.file.exceeds.this.device.1"))
             }
             let homeURL = URL(fileURLWithPath: gameHome, isDirectory: true)
             if let capacity = try? homeURL.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage,
                capacity > 0, capacity < version.fileSize + 16 * 1024 * 1024 {
-                throw NCLRAPIError.http(507, NCLRT("ui.insufficient.available.space.on.the"))
+                throw NCLRAPIError.http(507, NCLRT("ui.insufficient.available.space.on.the.1"))
             }
             let hash: String
             let algorithm: String
@@ -1846,7 +1897,7 @@ private final class NCLRDownloadCenterModel: ObservableObject {
                 return
             }
             if let existing = association(for: resource), existing.versionID == version.id {
-                presentationError = NCLRT("ui.this.version.has.been.installed")
+                presentationError = NCLRT("ui.this.version.has.been.installed.1")
                 return
             }
 
@@ -1872,15 +1923,15 @@ private final class NCLRDownloadCenterModel: ObservableObject {
                   (release["sha256"] as? String)?.lowercased() == hash,
                   (release["size"] as? NSNumber)?.int64Value == version.fileSize,
                   let internalID = signed["internalId"] as? String else {
-                throw NCLRAPIError.http(409, NCLRT("ui.this.version.does.not.appear"))
+                throw NCLRAPIError.http(409, NCLRT("ui.this.version.does.not.yet"))
             }
             let current = signed["installed"] as? String
             let association = association(for: resource)
             if current != nil && association == nil {
-                throw NCLRAPIError.http(409, NCLRT("ui.a.local.module.with.the"))
+                throw NCLRAPIError.http(409, NCLRT("ui.a.local.module.with.the.1"))
             }
             if let association, association.version != current {
-                throw NCLRAPIError.http(409, NCLRT("ui.the.local.module.version.has"))
+                throw NCLRAPIError.http(409, NCLRT("ui.the.local.module.version.has.1"))
             }
             let selection = NCLRCommunitySelection(projectID: resource.id,
                 version: version.version, sha256: hash, installedVersion: current)
@@ -1891,12 +1942,12 @@ private final class NCLRDownloadCenterModel: ObservableObject {
             guard let urls = plan["urls"] as? [String], let first = urls.first,
                   let url = URL(string: first), url.scheme == "https", url.host == "nclauncher.top",
                   (plan["size"] as? NSNumber)?.int64Value == version.fileSize else {
-                throw NCLRAPIError.http(422, NCLRT("ui.the.download.information.in.the"))
+                throw NCLRAPIError.http(422, NCLRT("ui.the.download.information.in.the.1"))
             }
             let safeID = internalID.lowercased()
             guard safeID.count <= 64,
                   safeID.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_") }) else {
-                throw NCLRAPIError.http(422, NCLRT("ui.the.mod.id.in.the"))
+                throw NCLRAPIError.http(422, NCLRT("ui.the.mod.id.in.the.1"))
             }
             return NCLRDownloadJob(
                 id: id, source: .community, kind: .mods, projectID: resource.id,
@@ -1934,7 +1985,7 @@ private final class NCLRDownloadCenterModel: ObservableObject {
     func checkUpdates() async {
         guard !isCheckingUpdates else { return }
         isCheckingUpdates = true
-        updateCheckMessage = NCLRT("ui.checking.for.updates")
+        updateCheckMessage = NCLRT("ui.checking.for.updates.1")
         updateVersions.removeAll()
         defer {
             isCheckingUpdates = false
@@ -1969,7 +2020,7 @@ private final class NCLRDownloadCenterModel: ObservableObject {
                     try? NCLRInstalledCatalog.put(updated)
                 }
             } catch {
-                updateCheckMessage = String(format: NCLRT("ui.download.community.check.failed"), String(describing: error.localizedDescription))
+                updateCheckMessage = String(format: NCLRT("ui.community.update.check.failed"), error.localizedDescription)
             }
         }
 
@@ -2009,9 +2060,9 @@ private final class NCLRDownloadCenterModel: ObservableObject {
             }
         }
         if updateVersions.isEmpty {
-            updateCheckMessage = String(format: NCLRT("ui.download.checked.no.update"), String(describing: associations.count))
+            updateCheckMessage = String(format: NCLRT("ui.resources.checked.no.updates.available"), associations.count)
         } else {
-            updateCheckMessage = String(format: NCLRT("ui.download.found.updates"), String(describing: updateVersions.count))
+            updateCheckMessage = String(format: NCLRT("ui.resource.updates.found"), updateVersions.count)
         }
         refreshAssociations()
     }
@@ -2077,7 +2128,6 @@ final class NCLRDownloadCenterController: UIViewController {
 }
 
 private struct NCLRDownloadCenterView: View {
-    @ObservedObject private var language = NCLRLanguageModel.shared
     @ObservedObject var model: NCLRDownloadCenterModel
     let palette: NCLRAccountPalette
     @ObservedObject private var taskStore = NCLRDownloadTaskStore.shared
@@ -2091,9 +2141,9 @@ private struct NCLRDownloadCenterView: View {
         }
         .alert(isPresented: Binding(get: { model.presentationError != nil },
                                     set: { if !$0 { model.presentationError = nil } })) {
-            Alert(title: Text(NCLRT("ui.cannot.install")),
-                  message: Text(model.presentationError ?? NCLRT("ui.please.try.again.later")),
-                  dismissButton: .default(Text(NCLRT("ui.ok"))))
+            Alert(title: Text(NCLRT("ui.cannot.install.1")),
+                  message: Text(model.presentationError ?? NCLRT("ui.please.try.again.later.1")),
+                  dismissButton: .default(Text(NCLRT("ui.ok.1"))))
         }
         .onAppear {
             model.activate()
@@ -2141,14 +2191,14 @@ private struct NCLRDownloadCenterView: View {
     private var resourceBrowser: some View {
         resourceList
         .background { palette.canvas.ignoresSafeArea() }
-        .navigationTitle(NCLRT("ui.download"))
+        .navigationTitle(NCLRT("ui.download.1"))
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: Binding(get: { model.searchText }, set: model.searchTextChanged),
                     placement: searchPlacement,
-                    prompt: NCLRT("ui.search.by.name.author.or"))
+                    prompt: NCLRT("ui.search.by.name.author.or.1"))
         .toolbar {
             let title = ToolbarItem(placement: .navigationBarLeading) {
-                Text(NCLRT("ui.download"))
+                Text(NCLRT("ui.download.1"))
                     .font(.headline)
                     .accessibilityAddTraits(.isHeader)
             }
@@ -2158,7 +2208,7 @@ private struct NCLRDownloadCenterView: View {
                 title
             }
             ToolbarItem(placement: .principal) {
-                Picker(NCLRT("ui.resource.type"), selection: Binding(get: { model.kind }, set: model.selectKind)) {
+                Picker(NCLRT("ui.resource.type.1"), selection: Binding(get: { model.kind }, set: model.selectKind)) {
                     ForEach(NCLRResourceKind.allCases) { kind in
                         Text(kind.title).tag(kind)
                     }
@@ -2170,7 +2220,7 @@ private struct NCLRDownloadCenterView: View {
                 NavigationLink(destination: NCLRDownloadTasksView(model: model, palette: palette)) {
                     Image(systemName: "arrow.down.to.line.compact")
                 }
-                .accessibilityLabel(NCLRT("ui.downloads"))
+                .accessibilityLabel(NCLRT("ui.downloads.3"))
                 .tint(palette.foreground)
                 .overlay(alignment: .topTrailing) {
                     if taskStore.jobs.contains(where: { !$0.state.isTerminal }) {
@@ -2197,8 +2247,8 @@ private struct NCLRDownloadCenterView: View {
         let hasFilters = model.categoryID != nil || model.gameVersionFilter != nil || model.sort != .downloads
 
         return Menu {
-            Picker(NCLRT("ui.category"), selection: Binding(get: { model.categoryID }, set: model.selectFilter)) {
-                Text(NCLRT("ui.all.categories")).tag(nil as String?)
+            Picker(NCLRT("ui.category.1"), selection: Binding(get: { model.categoryID }, set: model.selectFilter)) {
+                Text(NCLRT("ui.all.categories.1")).tag(nil as String?)
                 if let category = model.categoryID, selectedCategory == nil {
                     Text(category).tag(Optional(category))
                 }
@@ -2206,8 +2256,8 @@ private struct NCLRDownloadCenterView: View {
                     Text(filter.name).tag(Optional(filter.id))
                 }
             }
-            Picker(NCLRT("ui.game.version"), selection: Binding(get: { model.gameVersionFilter }, set: model.selectGameVersion)) {
-                Text(NCLRT("ui.all.versions")).tag(nil as String?)
+            Picker(NCLRT("ui.game.version.1"), selection: Binding(get: { model.gameVersionFilter }, set: model.selectGameVersion)) {
+                Text(NCLRT("ui.all.versions.1")).tag(nil as String?)
                 if let version = model.gameVersionFilter, !versions.contains(version) {
                     Text(version).tag(Optional(version))
                 }
@@ -2215,20 +2265,20 @@ private struct NCLRDownloadCenterView: View {
                     Text(version).tag(Optional(version))
                 }
             }
-            Picker(NCLRT("ui.sort"), selection: Binding(get: { model.sort }, set: model.selectSort)) {
+            Picker(NCLRT("ui.sort.1"), selection: Binding(get: { model.sort }, set: model.selectSort)) {
                 ForEach(model.availableSorts) { sort in
                     Text(sort.title).tag(sort)
                 }
             }
         } label: {
-            Label(NCLRT("ui.filter.sort"), systemImage: "line.3.horizontal.decrease.circle")
+            Label(NCLRT("ui.filter.sort.1"), systemImage: "line.3.horizontal.decrease.circle")
                 .labelStyle(.iconOnly)
         }
         .pickerStyle(.menu)
         .tint(hasFilters ? palette.accent : palette.foreground)
         .accessibilityValue([
-            selectedCategory ?? model.categoryID ?? NCLRT("ui.all.categories"),
-            model.gameVersionFilter ?? NCLRT("ui.all.versions"),
+            selectedCategory ?? model.categoryID ?? NCLRT("ui.all.categories.1"),
+            model.gameVersionFilter ?? NCLRT("ui.all.versions.1"),
             model.sort.title,
         ].joined(separator: "，"))
     }
@@ -2238,21 +2288,21 @@ private struct NCLRDownloadCenterView: View {
         return List {
             Section {
                 if model.isLoading && model.items.isEmpty {
-                    HStack { Spacer(); ProgressView(NCLRT("ui.loading.resources")); Spacer() }
+                    HStack { Spacer(); ProgressView(NCLRT("ui.loading.resources.1")); Spacer() }
                         .listRowSeparator(.hidden)
                         .listRowBackground(palette.surface)
                 }
                 if let error = model.errorMessage, model.items.isEmpty {
                     VStack(spacing: 12) {
                         Text(error).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                        Button(NCLRT("ui.retry")) { model.retrySearch() }.buttonStyle(.borderedProminent)
+                        Button(NCLRT("ui.retry.1")) { model.retrySearch() }.buttonStyle(.borderedProminent)
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 30)
                     .listRowSeparator(.hidden)
                     .listRowBackground(palette.surface)
                 }
                 if !model.isLoading && model.items.isEmpty && model.errorMessage == nil {
-                    Text(NCLRT("ui.no.resource.found"))
+                    Text(NCLRT("ui.no.resource.found.1"))
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.vertical, 28)
@@ -2275,7 +2325,7 @@ private struct NCLRDownloadCenterView: View {
                     HStack {
                         Text(error).font(.footnote).foregroundStyle(.secondary)
                         Spacer()
-                        Button(NCLRT("ui.retry")) { model.retrySearch() }
+                        Button(NCLRT("ui.retry.1")) { model.retrySearch() }
                     }
                     .listRowBackground(palette.surface)
                 }
@@ -2284,7 +2334,7 @@ private struct NCLRDownloadCenterView: View {
                         .listRowBackground(palette.surface)
                 }
                 if !model.hasMore && !model.items.isEmpty {
-                    Text(NCLRT("ui.all.results.displayed"))
+                    Text(NCLRT("ui.all.results.displayed.1"))
                         .font(.footnote).foregroundStyle(.tertiary)
                         .frame(maxWidth: .infinity).padding(.vertical, 8)
                         .listRowSeparator(.hidden)
@@ -2335,7 +2385,7 @@ private struct NCLRResourceRow: View {
             }
             .buttonStyle(.borderless)
             .tint(palette.foreground)
-            .accessibilityLabel(String(format: NCLRT("ui.download.choose.version.install"), String(describing: resource.name)))
+            .accessibilityLabel(String(format: NCLRT("ui.select.a.version.and.install.1"), resource.name))
         }
     }
 
@@ -2358,13 +2408,13 @@ private struct NCLRResourceRow: View {
         }
         if let downloads = resource.downloads {
             Label(downloadCount(downloads), systemImage: "arrow.down")
-                .accessibilityLabel(String(format: NCLRT("ui.download.count.action"), String(describing: downloadCount(downloads))))
+                .accessibilityLabel(String(format: NCLRT("ui.downloaded.times"), downloadCount(downloads))
                 .fixedSize(horizontal: true, vertical: false)
         }
         if let installedText {
             Text(installedText)
                 .fontWeight(.semibold)
-                .foregroundStyle(installedText.hasPrefix(NCLRT("ui.update.available")) ? .orange : palette.accent)
+                .foregroundStyle(installedText.hasPrefix(NCLRT("ui.update.available.1")) ? .orange : palette.accent)
                 .layoutPriority(1)
         }
     }
@@ -2412,7 +2462,7 @@ private struct NCLRDownloadTasksView: View {
                     Task { await model.checkUpdates() }
                 } label: {
                     HStack {
-                        Label(NCLRT("ui.check.for.updates.to.installed"), systemImage: "arrow.clockwise")
+                        Label(NCLRT("ui.check.for.updates.to.installed.1"), systemImage: "arrow.clockwise")
                         Spacer()
                         if model.isCheckingUpdates { ProgressView() }
                     }
@@ -2426,7 +2476,7 @@ private struct NCLRDownloadTasksView: View {
             }
 
             if taskStore.jobs.isEmpty {
-                Text(NCLRT("ui.no.download.tasks"))
+                Text(NCLRT("ui.no.download.tasks.1"))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.vertical, 30)
@@ -2441,7 +2491,7 @@ private struct NCLRDownloadTasksView: View {
                         Spacer(minLength: 8)
                         Text(job.state.title).font(.caption).foregroundStyle(.secondary)
                     }
-                    Text("\(job.version) · \(job.source == .community ? NCLRT("ui.community") : "Modrinth")")
+                    Text("\(job.version) · \(job.source == .community ? "NCLR 社区" : "Modrinth")")
                         .font(.subheadline).foregroundStyle(.secondary)
                     if job.state == .downloading {
                         ProgressView(value: job.progress)
@@ -2457,13 +2507,13 @@ private struct NCLRDownloadTasksView: View {
                     HStack {
                         Spacer()
                         if job.state == .downloading || job.state == .queued {
-                            Button(NCLRT("ui.cancel"), role: .destructive) { taskStore.cancel(job) }
+                            Button(NCLRT("ui.cancel.3"), role: .destructive) { taskStore.cancel(job) }
                                 .buttonStyle(.bordered)
                         } else if job.state == .failed || job.state == .cancelled {
-                            Button(NCLRT("ui.retry")) { taskStore.retry(job) }.buttonStyle(.borderedProminent)
+                            Button(NCLRT("ui.retry.1")) { taskStore.retry(job) }.buttonStyle(.borderedProminent)
                         }
                         if job.state.isTerminal {
-                            Button(NCLRT("ui.remove")) { taskStore.remove(job) }.buttonStyle(.bordered)
+                            Button(NCLRT("ui.remove.1")) { taskStore.remove(job) }.buttonStyle(.bordered)
                         }
                     }
                 }
@@ -2474,7 +2524,7 @@ private struct NCLRDownloadTasksView: View {
         .listStyle(.insetGrouped)
         .nclrLauncherScrollBackground()
         .background { palette.canvas.ignoresSafeArea() }
-        .navigationTitle(NCLRT("ui.downloads"))
+        .navigationTitle(NCLRT("ui.downloads.3"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -2491,13 +2541,13 @@ private struct NCLRResourceDetailView: View {
             if let details = model.detail(for: resource) {
                 detailContent(details)
             } else if model.detailLoading.contains(resource.id) {
-                ProgressView(NCLRT("ui.loading.details"))
+                ProgressView(NCLRT("ui.loading.details.1"))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 VStack(spacing: 12) {
-                    Text(model.detailError(for: resource) ?? NCLRT("ui.unable.to.load.resource.details"))
+                    Text(model.detailError(for: resource) ?? NCLRT("ui.unable.to.load.resource.details.1"))
                         .foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    Button(NCLRT("ui.retry")) { Task { await model.loadDetails(for: resource, retry: true) } }
+                    Button(NCLRT("ui.retry.1")) { Task { await model.loadDetails(for: resource, retry: true) } }
                         .buttonStyle(.borderedProminent)
                 }
                 .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -2511,19 +2561,19 @@ private struct NCLRResourceDetailView: View {
                 NavigationLink(destination: NCLRDownloadTasksView(model: model, palette: palette)) {
                     Image(systemName: "arrow.down.to.line.compact")
                 }
-                .accessibilityLabel(NCLRT("ui.downloads"))
+                .accessibilityLabel(NCLRT("ui.downloads.3"))
                 .tint(palette.foreground)
             }
         }
         .task { await model.loadDetails(for: resource) }
-        .confirmationDialog(NCLRT("ui.confirm.download.and.installation"), isPresented: $showingConfirmation,
+        .confirmationDialog(NCLRT("ui.confirm.download.and.installation.1"), isPresented: $showingConfirmation,
                             titleVisibility: .visible) {
             if let version = confirmationVersion {
-                Button(resource.kind == .mods ? NCLRT("ui.confirm.install") : NCLRT("ui.download.and.install")) {
+                Button(resource.kind == .mods ? NCLRT("ui.confirm.install.1") : NCLRT("ui.download.and.install.1")) {
                     model.startInstall(version, for: resource)
                 }
             }
-            Button(NCLRT("ui.cancel"), role: .cancel) { confirmationVersion = nil }
+            Button(NCLRT("ui.cancel.3"), role: .cancel) { confirmationVersion = nil }
         } message: {
             if let version = confirmationVersion {
                 Text(confirmationText(version))
@@ -2544,7 +2594,7 @@ private struct NCLRResourceDetailView: View {
                             Text(author).font(.subheadline).foregroundStyle(.secondary)
                         }
                         if let downloads = details.resource.downloads {
-                            Label(String(format: NCLRT("ui.download.count.badge"), String(describing: downloadCount(downloads))), systemImage: "arrow.down")
+                            Label(String(format: NCLRT("ui.downloads.4"), downloadCount(downloads), systemImage: "arrow.down")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
@@ -2572,28 +2622,28 @@ private struct NCLRResourceDetailView: View {
                             }
                         }
                     }
-                    .accessibilityLabel(NCLRT("ui.screenshots"))
+                    .accessibilityLabel(NCLRT("ui.screenshots.1"))
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
                     if let category = details.resource.categoryName {
-                        NCLRMetadataLine(title: NCLRT("ui.category"), value: category)
+                        NCLRMetadataLine(title: NCLRT("ui.category.1"), value: category)
                     }
                     if let license = details.license, !license.isEmpty {
-                        NCLRMetadataLine(title: NCLRT("ui.license"), value: license)
+                        NCLRMetadataLine(title: NCLRT("ui.license.1"), value: license)
                     }
                     if let updated = details.resource.updatedAt {
-                        NCLRMetadataLine(title: NCLRT("ui.recently.updated"), value: localizedDate(updated))
+                        NCLRMetadataLine(title: NCLRT("ui.recently.updated.1"), value: localizedDate(updated))
                     }
                     if !details.resource.gameVersions.isEmpty {
-                        NCLRMetadataLine(title: NCLRT("ui.game.version"), value: details.resource.gameVersions.joined(separator: ", "))
+                        NCLRMetadataLine(title: NCLRT("ui.game.version.1"), value: details.resource.gameVersions.joined(separator: ", "))
                     }
                     if !details.dependencies.isEmpty {
-                        NCLRMetadataLine(title: NCLRT("ui.dependencies"), value: details.dependencies.joined(separator: ", "))
+                        NCLRMetadataLine(title: NCLRT("ui.dependencies.1"), value: details.dependencies.joined(separator: ", "))
                     }
                     if let projectURL = details.resource.projectURL {
                         Link(destination: projectURL) {
-                            Label(NCLRT("ui.original.project.page"), systemImage: "arrow.up.right.square")
+                            Label(NCLRT("ui.original.project.page.1"), systemImage: "arrow.up.right.square")
                         }
                         .padding(.top, 2)
                     }
@@ -2601,15 +2651,15 @@ private struct NCLRResourceDetailView: View {
 
                 if !details.description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(NCLRT("ui.description")).font(.headline)
+                        Text(NCLRT("ui.description.1")).font(.headline)
                         NCLRMarkdownText(details.description)
                     }
                 }
 
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(NCLRT("ui.versions")).font(.headline)
+                    Text(NCLRT("ui.versions.1")).font(.headline)
                     if details.versions.isEmpty {
-                        Text(NCLRT("ui.no.versions.are.available.for")).foregroundStyle(.secondary)
+                        Text(NCLRT("ui.no.versions.are.available.for.1")).foregroundStyle(.secondary)
                     }
                     ForEach(details.versions) { version in
                         versionRow(version)
@@ -2631,13 +2681,13 @@ private struct NCLRResourceDetailView: View {
                     Text(version.version).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 8)
-                Button(NCLRT("ui.install")) {
+                Button(NCLRT("ui.install.1")) {
                     confirmationVersion = version
                     showingConfirmation = true
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(!version.available)
-                .accessibilityLabel(String(format: NCLRT("ui.download.install.version"), String(describing: version.version)))
+                .accessibilityLabel(String(format: NCLRT("ui.installed.version"), version.version))
             }
             HStack(spacing: 10) {
                 if version.fileSize > 0 { Text(byteCount(version.fileSize)) }
@@ -2653,11 +2703,11 @@ private struct NCLRResourceDetailView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             if !version.gameVersions.isEmpty {
-                Text(String(format: NCLRT("ui.download.game.versions"), String(describing: version.gameVersions.joined(separator: ", "))))
+                Text(String(format: NCLRT("ui.game.versions"), version.gameVersions.joined(separator: ", ")))
                     .font(.caption).foregroundStyle(.secondary)
             }
             if !version.dependencies.isEmpty {
-                Text(String(format: NCLRT("ui.download.dependencies"), String(describing: version.dependencies.joined(separator: ", "))))
+                Text(String(format: NCLRT("ui.dependencies.2"), version.dependencies.joined(separator: ", ")))
                     .font(.caption).foregroundStyle(.secondary)
             }
             if let changelog = version.changelog, !changelog.isEmpty {
@@ -2674,16 +2724,15 @@ private struct NCLRResourceDetailView: View {
         if resource.kind != .mods {
             lines.append(compatibilityDescription(version, currentGame: model.gameVersion))
         }
-        if !version.dependencies.isEmpty { lines.append(String(format: NCLRT("ui.download.dependencies"), String(describing: version.dependencies.joined(separator: ", ")))) }
+        if !version.dependencies.isEmpty { lines.append(String(format: NCLRT("ui.dependencies.2"), version.dependencies.joined(separator: ", "))) }
         if resource.kind == .mods, let installed = model.association(for: resource) {
-            lines.append(String(format: NCLRT("ui.download.existing.installer.update"), String(describing: installed.version)))
+            lines.append(String(format: NCLRT("ui.will.be.updated.by.the"), installed.version))
         }
         return lines.joined(separator: "\n")
     }
 }
 
 private struct NCLRVersionPickerView: View {
-    @ObservedObject private var language = NCLRLanguageModel.shared
     let resource: NCLRResource
     @ObservedObject var model: NCLRDownloadCenterModel
     let palette: NCLRAccountPalette
@@ -2701,38 +2750,38 @@ private struct NCLRVersionPickerView: View {
                         .listStyle(.plain)
                         .nclrLauncherScrollBackground()
                 } else if model.detailLoading.contains(resource.id) {
-                    ProgressView(NCLRT("ui.reading.version"))
+                    ProgressView(NCLRT("ui.reading.version.1"))
                 } else {
                     VStack(spacing: 12) {
-                        Text(model.detailError(for: resource) ?? NCLRT("ui.unable.to.read.the.version"))
+                        Text(model.detailError(for: resource) ?? NCLRT("ui.unable.to.read.the.version.1"))
                             .foregroundStyle(.secondary)
-                        Button(NCLRT("ui.retry")) { Task { await model.loadDetails(for: resource, retry: true) } }
+                        Button(NCLRT("ui.retry.1")) { Task { await model.loadDetails(for: resource, retry: true) } }
                     }
                     .padding()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background { palette.canvas.ignoresSafeArea() }
-            .navigationTitle(NCLRT("ui.choose.version"))
+            .navigationTitle(NCLRT("ui.choose.version.1"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
-                    Button(NCLRT("ui.close")) { dismiss() }
+                    Button(NCLRT("ui.close.1")) { dismiss() }
                         .tint(palette.foreground)
                 }
             }
         }
         .navigationViewStyle(StackNavigationViewStyle())
         .task { await model.loadDetails(for: resource) }
-        .confirmationDialog(NCLRT("ui.confirm.download.and.installation"), isPresented: $showingConfirmation,
+        .confirmationDialog(NCLRT("ui.confirm.download.and.installation.1"), isPresented: $showingConfirmation,
                             titleVisibility: .visible) {
             if let version = confirmationVersion {
-                Button(resource.kind == .mods ? NCLRT("ui.confirm.install") : NCLRT("ui.download.and.install")) {
+                Button(resource.kind == .mods ? NCLRT("ui.confirm.install.1") : NCLRT("ui.download.and.install.1")) {
                     model.startInstall(version, for: resource)
                     dismiss()
                 }
             }
-            Button(NCLRT("ui.cancel"), role: .cancel) { confirmationVersion = nil }
+            Button(NCLRT("ui.cancel.3"), role: .cancel) { confirmationVersion = nil }
         } message: {
             if let version = confirmationVersion {
                 let summary = "\(resource.name) · \(version.version)\n\(byteCount(version.fileSize))"
@@ -2755,7 +2804,7 @@ private struct NCLRVersionPickerView: View {
                     Text(version.name).font(.headline)
                     Spacer()
                     if isPreferred {
-                        Text(NCLRT("ui.recommended")).font(.caption.weight(.semibold)).foregroundStyle(palette.accent)
+                        Text(NCLRT("ui.recommended.1")).font(.caption.weight(.semibold)).foregroundStyle(palette.accent)
                     }
                 }
                 Text("\(version.version) · \(sizeText)")
@@ -2825,17 +2874,17 @@ private func modVersionWarning(_ version: NCLRResourceVersion) -> String? {
     } ?? false
     let gameMismatch = game.map { !version.gameVersions.isEmpty && !version.gameVersions.contains($0) } ?? false
     let nclrMismatch = nclr.map { !version.nclrVersions.isEmpty && !version.nclrVersions.contains($0) } ?? false
-    return apiMismatch || gameMismatch || nclrMismatch ? NCLRT("ui.versions.do.not.match.and") : nil
+    return apiMismatch || gameMismatch || nclrMismatch ? NCLRT("ui.versions.do.not.match.and.1") : nil
 }
 
 private func compatibilityDescription(_ version: NCLRResourceVersion, currentGame: String) -> String {
     if version.gameVersions.isEmpty {
-        return NCLRT("ui.minecraft.compatibility.is.unknown.ktan")
+        return NCLRT("ui.minecraft.compatibility.is.unknown.ktan.1")
     }
     if version.gameVersions.contains(currentGame) {
-        return String(format: NCLRT("ui.download.source.minecraft.supported"), String(describing: currentGame))
+        return String(format: NCLRT("ui.the.source.statement.supports.minecraft.1"), currentGame)
     }
-    return String(format: NCLRT("ui.download.source.minecraft.unsupported"), String(describing: currentGame))
+    return String(format: NCLRT("ui.the.source.does.not.declare.1"), currentGame)
 }
 
 private func byteCount(_ bytes: Int64) -> String {

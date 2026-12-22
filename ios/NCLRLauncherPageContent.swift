@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import UIKit
 import ImageIO
 import PhotosUI
@@ -22,6 +23,7 @@ final class NCLRLauncherPageContent: NSObject {
         let host = UIHostingController(rootView: LauncherPage(page: page, model: model))
         host.view.backgroundColor = page == "home" ? .clear : colors["canvas"]
         controller = host
+        model.presenter = host
         super.init()
     }
 
@@ -45,7 +47,67 @@ final class NCLRLauncherPageContent: NSObject {
 }
 
 @MainActor
-private final class LauncherPageModel: ObservableObject {
+private final class LauncherPageModel: NSObject, ObservableObject, UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate {
+    weak var presenter: UIViewController?
+    private weak var cursorPicker: UIDocumentPickerViewController?
+    @Published var pendingCursorCopy: URL?
+
+    func cursorLog(_ stage: String) {
+        action("cursorLog", ["stage": stage])
+    }
+
+    func pickCursor() -> Bool {
+        guard let presenter, presenter.viewIfLoaded?.window != nil,
+              presenter.presentedViewController == nil, cursorPicker == nil else {
+            cursorLog("presentation unavailable")
+            return false
+        }
+        // Some providers identify Windows ANI files only as generic data.
+        // Request a local copy and validate its bytes in VirtualCursor.read.
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.data], asCopy: true)
+        picker.allowsMultipleSelection = false
+        picker.delegate = self
+        picker.presentationController?.delegate = self
+        cursorPicker = picker
+        cursorLog("presenting copy picker")
+        presenter.present(picker, animated: true) { [weak self] in
+            self?.cursorLog("picker visible")
+        }
+        return true
+    }
+
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        finishCursorPicker(controller, url: urls.first)
+    }
+
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        finishCursorPicker(controller, url: nil)
+    }
+
+    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        guard let picker = cursorPicker, presentationController.presentedViewController === picker else { return }
+        finishCursorPicker(picker, url: nil)
+    }
+
+    private func finishCursorPicker(_ picker: UIDocumentPickerViewController, url: URL?) {
+        guard cursorPicker === picker else { return }
+        cursorPicker = nil
+        cursorLog(url == nil ? "cancelled" : "received local copy")
+        let finish = { [weak self] in
+            self?.cursorLog("picker closed")
+            if let url { self?.pendingCursorCopy = url }
+        }
+        if picker.isBeingDismissed, let transition = picker.transitionCoordinator,
+           transition.animate(alongsideTransition: nil, completion: { _ in finish() }) {
+            return
+        }
+        if picker.presentingViewController != nil && !picker.isBeingDismissed {
+            picker.dismiss(animated: true, completion: finish)
+        } else {
+            finish()
+        }
+    }
+
     @Published var previewSize: CGSize = .zero
     @Published var placement = HomePlacement() {
         didSet {
@@ -63,6 +125,7 @@ private final class LauncherPageModel: ObservableObject {
         self.values = values
         self.colors = colors
         self.action = action
+        super.init()
     }
 
     func text(_ key: String) -> String { values[key] as? String ?? "" }
@@ -143,41 +206,41 @@ private struct HomeEditor: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Button(NCLRT("ui.cancel")) { model.action("closeEditor", [:]) }
+                Button(NCLRT("ui.cancel.3")) { model.action("closeEditor", [:]) }
                 Spacer()
                 if busy { ProgressView() }
                 Spacer()
-                Button(NCLRT("ui.save"), action: save).font(.headline)
+                Button(NCLRT("ui.save.1"), action: save).font(.headline)
                     .accessibilityIdentifier("nclr.background.save")
             }
             .frame(minHeight: 44)
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(NCLRT("ui.launcher.background")).font(.headline)
+                    Text(NCLRT("ui.launcher.background.1")).font(.headline)
                     Menu {
-                        Button { photos = true } label: { Label(NCLRT("ui.chinese"), systemImage: "photo") }
-                        Button { files = true } label: { Label(NCLRT("ui.impor.from.files"), systemImage: "folder") }
+                        Button { photos = true } label: { Label(NCLRT("ui.chinese.1"), systemImage: "photo") }
+                        Button { files = true } label: { Label(NCLRT("ui.import.from.files.1"), systemImage: "folder") }
                     } label: {
-                        Label(model.background == nil ? NCLRT("ui.impor.pic.ure") : NCLRT("ui.change.image"), systemImage: "photo.badge.plus")
+                        Label(model.background == nil ? NCLRT("ui.import.picture.1") : NCLRT("ui.change.image.1"), systemImage: "photo.badge.plus")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
                     if model.background != nil {
-                        Button(NCLRT("ui.res.ore.sky.island.background")) {
+                        Button(NCLRT("ui.restore.sky.island.background.1")) {
                             model.background = nil
                             changedImage = true
                         }
                     }
                     Divider()
-                    Text(NCLRT("ui.3d.charac.ers")).font(.headline)
-                    Text(NCLRT("ui.drag.he.person.on.he")).font(.caption).foregroundStyle(.secondary)
-                    slider(NCLRT("ui.size"), $model.placement.scale, 0.5...2, 100, "%")
-                    slider(NCLRT("ui.ace.name.face.direc.ion"), $model.placement.yaw, -180...180, 1, "°")
+                    Text(NCLRT("ui.3d.characters.1")).font(.headline)
+                    Text(NCLRT("ui.drag.the.person.on.the")).font(.caption).foregroundStyle(.secondary)
+                    slider(NCLRT("ui.size.1"), $model.placement.scale, 0.5...2, 100, "%")
+                    slider(NCLRT("ui.ace.name.face.direction.1"), $model.placement.yaw, -180...180, 1, "°")
                     let layout = model.placement.layout(in: model.previewSize)
-                    positionSlider(NCLRT("ui.h.posi.ion"), $model.placement.x, layout.horizontal)
-                    positionSlider(NCLRT("ui.v.posi.ion"), $model.placement.feet, layout.vertical)
-                    Button(NCLRT("ui.rese.charac.er")) { model.placement = HomePlacement() }
+                    positionSlider(NCLRT("ui.h.position.1"), $model.placement.x, layout.horizontal)
+                    positionSlider(NCLRT("ui.v.position.1"), $model.placement.feet, layout.vertical)
+                    Button(NCLRT("ui.reset.character.1")) { model.placement = HomePlacement() }
                         .frame(minHeight: 44)
                 }
                 .padding(.vertical, 14)
@@ -199,7 +262,7 @@ private struct HomeEditor: View {
             }
         }
         .fileImporter(isPresented: $files, allowedContentTypes: [.image]) { result in
-            guard case .success(let url) = result else { error = NCLRT("ui.unable.o.open.image.file"); return }
+            guard case .success(let url) = result else { error = NCLRT("ui.unable.to.open.image.file.1"); return }
             busy = true
             Task {
                 let image = await Task.detached(priority: .userInitiated) {
@@ -210,8 +273,8 @@ private struct HomeEditor: View {
                 finishImport(image)
             }
         }
-        .alert(NCLRT("ui.launcher.background"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-            Button(NCLRT("ui.ok")) { error = nil }
+        .alert(NCLRT("ui.launcher.background.1"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            Button(NCLRT("ui.ok.1")) { error = nil }
         } message: { Text(error ?? "") }
     }
 
@@ -239,7 +302,7 @@ private struct HomeEditor: View {
 
     private func finishImport(_ image: CGImage?) {
         busy = false
-        guard let image else { error = NCLRT("ui.unable.o.read.he.image"); return }
+        guard let image else { error = NCLRT("ui.unable.to.read.the.image.1"); return }
         model.background = image
         changedImage = true
     }
@@ -257,7 +320,7 @@ private struct HomeEditor: View {
                 model.action("closeEditor", [:])
             } catch {
                 busy = false
-                self.error = NCLRT("ui.saving.failed.please.check.he")
+                self.error = NCLRT("ui.saving.failed.please.check.the")
             }
         }
     }
@@ -292,6 +355,8 @@ private struct LauncherRow: Identifiable {
 private enum VirtualCursor {
     static let sizeKey = "NCLRVirtualCursorPoints"
     static let styleKey = "NCLRVirtualCursorStyle"
+    static let customKey = "NCLRLastCustomCursor"
+    static let limit = 8 * 1024 * 1024
     static let sizes = 8...48
     static let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("cursor-styles", isDirectory: true)
@@ -301,15 +366,33 @@ private enum VirtualCursor {
         return sizes.contains(value) ? value : 22
     }
 
+    private static func customFiles() throws -> [URL] {
+        let files = try FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey],
+            options: [.skipsHiddenFiles])
+        return files.filter { file in
+            guard ["png", "ani"].contains(file.pathExtension.lowercased()),
+                  let info = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+            else { return false }
+            return info.isRegularFile == true && info.isSymbolicLink != true
+        }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
     static var styles: [String] {
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
-        return ["dot", "arrow"] + names.filter { $0.hasSuffix(".png") || $0.hasSuffix(".ani") }.sorted()
+        ["dot", "arrow"] + ((try? customFiles()) ?? []).map(\.lastPathComponent)
+    }
+
+    static func remove(_ style: String) throws {
+        guard let file = try customFiles().first(where: { $0.lastPathComponent == style }) else {
+            throw CursorError(NCLRT("ui.the.pointer.file.cannot.be"))
+        }
+        try FileManager.default.removeItem(at: file)
     }
 
     static func title(_ style: String) -> String {
         switch style {
-        case "dot": return NCLRT("ui.bulle.poin")
-        case "arrow": return NCLRT("ui.arrow")
+        case "dot": return NCLRT("ui.bullet.point")
+        case "arrow": return NCLRT("ui.arrow.1")
         default: return String(style.dropLast(4))
         }
     }
@@ -322,11 +405,23 @@ private enum VirtualCursor {
         }
     }
 
-    struct Artwork {
+    struct CursorError: LocalizedError {
+        let message: String
+        init(_ message: String) { self.message = message }
+        var errorDescription: String? { message }
+    }
+
+    final class Artwork: Sendable {
         let data: Data
         let frames: [CGImage]
         let steps: [NCLRAniStep]
         let started = ProcessInfo.processInfo.systemUptime
+
+        init(data: Data, frames: [CGImage], steps: [NCLRAniStep]) {
+            self.data = data
+            self.frames = frames
+            self.steps = steps
+        }
 
         func currentFrame() -> CGImage {
             let total = steps.reduce(UInt64(0)) { $0 + UInt64($1.ticks) }
@@ -340,43 +435,85 @@ private enum VirtualCursor {
         }
     }
 
-    static func read(_ url: URL) -> Artwork? {
-        let limit = 8 * 1024 * 1024
-        guard let info = try? url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey]),
-              info.isRegularFile == true, info.isSymbolicLink != true,
-              let count = info.fileSize, (1...limit).contains(count),
-              let data = try? Data(contentsOf: url), data.count <= limit else { return nil }
-        if url.pathExtension.lowercased() == "ani" {
+    // Retain at most one decoded cursor. Compare bytes so an externally
+    // replaced file cannot reuse stale frames, even with the same filename.
+    private static let cache: NSCache<NSString, Artwork> = {
+        let cache = NSCache<NSString, Artwork>()
+        cache.countLimit = 1
+        return cache
+    }()
+
+    static func read(_ url: URL) throws -> Artwork {
+        let ext = url.pathExtension.lowercased()
+        guard ext == "png" || ext == "ani" else {
+            throw CursorError(NCLRT("ui.please.select.a.static.png"))
+        }
+        let info = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey])
+        guard info.isRegularFile == true, info.isSymbolicLink != true else {
+            throw CursorError(NCLRT("ui.please.select.a.regular.file"))
+        }
+        guard (info.fileSize ?? 0) <= limit else { throw CursorError(NCLRT("ui.the.pointer.file.cannot.exceed")) }
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        var data = Data()
+        while let block = try handle.read(upToCount: min(256 * 1024, limit + 1 - data.count)), !block.isEmpty {
+            data.append(block)
+            guard data.count <= limit else { throw CursorError(NCLRT("ui.the.pointer.file.cannot.exceed")) }
+        }
+        guard !data.isEmpty else { throw CursorError(NCLRT("ui.the.selected.file.is.empty")) }
+        if let cached = cache.object(forKey: ext as NSString), cached.data == data { return cached }
+        let art = try parse(data, animated: ext == "ani")
+        cache.setObject(art, forKey: ext as NSString)
+        return art
+    }
+
+    private static func parse(_ data: Data, animated: Bool) throws -> Artwork {
+        if animated {
             var ani = NCLRAni()
             let valid = data.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
                 NCLRAniParse(bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count, &ani)
             }
-            guard valid else { return nil }
+            guard valid else {
+                throw CursorError(NCLRT("ui.ani.data.is.invalid.or"))
+            }
             var frames: [CGImage] = []
             for index in 0..<ani.frameCount {
                 let entry = NCLRAniGetFrame(&ani, index)
                 let start = Int(entry.offset)
                 let bytes = data.subdata(in: start..<(start + Int(entry.length)))
-                guard let image = icon(bytes, entry) else { return nil }
+                guard let image = icon(bytes, entry) else {
+                    throw CursorError(String(format: NCLRT("ui.unable.to.decode.frame.of"), index + 1))
+                }
                 frames.append(image)
             }
             var steps: [NCLRAniStep] = []
             for index in 0..<ani.stepCount { steps.append(NCLRAniGetStep(&ani, index)) }
             return Artwork(data: data, frames: frames, steps: steps)
         }
-        guard url.pathExtension.lowercased() == "png", let image = decode(data, png: true) else { return nil }
+        let image = try decode(data, png: true, maxSide: 1024)
         return Artwork(data: data, frames: [image], steps: [])
     }
 
-    private static func decode(_ data: Data, png: Bool, maxSide: Int = 1024) -> CGImage? {
+    private static func decode(_ data: Data, png: Bool, maxSide: Int) throws -> CGImage {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              !png || CGImageSourceGetType(source) as String? == UTType.png.identifier,
-              CGImageSourceGetCount(source) == 1,
-              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              let width = props[kCGImagePropertyPixelWidth] as? Int, (1...maxSide).contains(width),
-              let height = props[kCGImagePropertyPixelHeight] as? Int, (1...maxSide).contains(height),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
-              CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete else { return nil }
+              !png || CGImageSourceGetType(source) as String? == UTType.png.identifier else {
+            throw CursorError(NCLRT("ui.the.file.content.does.not"))
+        }
+        guard CGImageSourceGetCount(source) == 1 else {
+            throw CursorError(NCLRT("ui.please.select.a.single.frame"))
+        }
+        guard let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = props[kCGImagePropertyPixelWidth] as? Int,
+              let height = props[kCGImagePropertyPixelHeight] as? Int else {
+            throw CursorError(NCLRT("ui.unable.to.read.image.dimensions"))
+        }
+        guard (1...maxSide).contains(width), (1...maxSide).contains(height) else {
+            throw CursorError(NCLRT("ui.png.dimensions.cannot.exceed.1024"))
+        }
+        guard let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+              CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete else {
+            throw CursorError(NCLRT("ui.the.image.data.is.incomplete"))
+        }
         return image
     }
 
@@ -399,7 +536,7 @@ private enum VirtualCursor {
             encoded.appendWord(22)
             encoded.append(data)
         }
-        guard let image = decode(encoded, png: png, maxSide: 256),
+        guard let image = try? decode(encoded, png: png, maxSide: 256),
               image.width == Int(frame.width), image.height == Int(frame.height) else { return nil }
         return image
     }
@@ -408,7 +545,7 @@ private enum VirtualCursor {
     // of the step table and lossless PNGs, so it never decodes in the draw loop.
     static func gameURL() -> URL? {
         guard let saved = UserDefaults.standard.string(forKey: styleKey), styles.contains(saved),
-              let file = url(saved), let art = read(file) else { return url("arrow") }
+              let file = url(saved), let art = try? read(file) else { return url("arrow") }
         if art.steps.isEmpty { return file }
         var cache = Data("NCA1".utf8)
         cache.appendWord(UInt32(art.frames.count))
@@ -429,20 +566,22 @@ private enum VirtualCursor {
         } catch { return url("arrow") }
     }
 
-    static func selected() -> String {
-        if let saved = UserDefaults.standard.string(forKey: styleKey),
-           styles.contains(saved), let file = url(saved), read(file) != nil { return saved }
-        return "arrow"
-    }
-
-    static func importCursor(_ url: URL) throws -> String {
+    static func importCursor(_ url: URL) throws -> (name: String, artwork: Artwork, duplicate: Bool) {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        guard let artwork = read(url) else { throw CocoaError(.fileReadCorruptFile) }
+        let artwork = try read(url)
         let files = FileManager.default
         try files.createDirectory(at: directory, withIntermediateDirectories: true)
-        let base = url.deletingPathExtension().lastPathComponent
         let ext = "." + url.pathExtension.lowercased()
+        for file in try customFiles() where file.lastPathComponent.lowercased().hasSuffix(ext) {
+            guard let info = try? file.resourceValues(forKeys: [.fileSizeKey]),
+                  info.fileSize == artwork.data.count else { continue }
+            if let bytes = try? Data(contentsOf: file, options: .mappedIfSafe), bytes == artwork.data {
+                return (file.lastPathComponent, artwork, true)
+            }
+        }
+        let stem = url.deletingPathExtension().lastPathComponent
+        let base = stem.hasPrefix(".") ? NCLRT("ui.pointer") : stem
         var name = base + ext
         var suffix = 2
         while files.fileExists(atPath: directory.appendingPathComponent(name).path) {
@@ -450,7 +589,7 @@ private enum VirtualCursor {
             suffix += 1
         }
         try artwork.data.write(to: directory.appendingPathComponent(name), options: .atomic)
-        return name
+        return (name, artwork, false)
     }
 }
 
@@ -481,60 +620,202 @@ private struct VirtualCursorPreview: View {
     }
 }
 
+// Use the layout editor's native trigger-mode control and 44 pt height.
+private struct CursorStyleSegments: UIViewRepresentable {
+    let selection: Int
+    let select: (Int) -> Void
+
+    final class Coordinator: NSObject {
+        var parent: CursorStyleSegments
+        init(_ parent: CursorStyleSegments) { self.parent = parent }
+
+        @objc func changed(_ control: UISegmentedControl) {
+            let next = control.selectedSegmentIndex
+            // Keep the current style if the importer is cancelled or loading fails.
+            control.selectedSegmentIndex = parent.selection
+            parent.select(next)
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> UISegmentedControl {
+        let control = UISegmentedControl(items: [NCLRT("ui.bullet.point"), NCLRT("ui.arrow.1"), NCLRT("ui.customizable")])
+        control.accessibilityLabel = NCLRT("ui.mosue.indicator.style")
+        control.accessibilityIdentifier = "nclr.touch.cursorStyle"
+        control.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        control.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .valueChanged)
+        return control
+    }
+
+    func updateUIView(_ control: UISegmentedControl, context: Context) {
+        context.coordinator.parent = self
+        control.selectedSegmentIndex = selection
+        control.isEnabled = context.environment.isEnabled
+    }
+}
+
 private struct VirtualCursorOptions: View {
     @ObservedObject var model: LauncherPageModel
     @State private var styles: [String] = []
-    @State private var index = 0
-    @State private var dragStart: String?
+    @State private var selectedSegment = 1
+    @State private var lastCustom: String?
     @State private var points = VirtualCursor.points
     @State private var preview: VirtualCursor.Artwork?
-    @State private var importing = false
     @State private var busy = false
     @State private var failure: String?
+    @State private var pendingRemoval: String?
+    @State private var duplicate = false
 
     private var title: String {
-        styles.indices.contains(index) ? VirtualCursor.title(styles[index]) : NCLRT("ui.add.new.s.yle")
+        lastCustom.map(VirtualCursor.title) ?? NCLRT("ui.imported.1")
     }
 
-    private func select(_ style: String) {
-        guard let position = styles.firstIndex(of: style), let url = VirtualCursor.url(style),
-              let art = VirtualCursor.read(url) else {
-            failure = NCLRT("ui.this.ex.ure.canno.be")
-            return
+    private func apply(_ style: String, artwork: VirtualCursor.Artwork) {
+        duplicate = false
+        switch style {
+        case "dot": selectedSegment = 0
+        case "arrow": selectedSegment = 1
+        default:
+            selectedSegment = 2
+            lastCustom = style
+            UserDefaults.standard.set(style, forKey: VirtualCursor.customKey)
         }
-        index = position
-        preview = art
+        preview = artwork
         UserDefaults.standard.set(style, forKey: VirtualCursor.styleKey)
     }
 
-    private var styleSlider: some View {
-        Slider(value: Binding(get: { Double(index) }, set: { value in
-            let next = Int(value.rounded())
-            guard next != index else { return }
-            if styles.indices.contains(next) { select(styles[next]) }
-            else { index = styles.count }
-        }), in: 0...Double(max(1, styles.count)), step: 1, onEditingChanged: { editing in
-            if editing {
-                dragStart = styles.indices.contains(index) ? styles[index] : nil
-            } else {
-                if index == styles.count {
-                    // Scrubbing past other styles to reach Add should not commit them.
-                    select(dragStart ?? VirtualCursor.selected())
-                    importing = true
-                }
-                dragStart = nil
+    private func select(_ style: String) {
+        guard styles.contains(style), let url = VirtualCursor.url(style) else { return }
+        do {
+            apply(style, artwork: try VirtualCursor.read(url))
+        } catch {
+            failure = error.localizedDescription
+        }
+    }
+
+    private func restoreStyle() {
+        points = VirtualCursor.points
+        styles = VirtualCursor.styles
+        let defaults = UserDefaults.standard
+        lastCustom = defaults.string(forKey: VirtualCursor.customKey).flatMap {
+            styles.dropFirst(2).contains($0) ? $0 : nil
+        }
+        if let saved = defaults.string(forKey: VirtualCursor.styleKey), styles.contains(saved),
+           let url = VirtualCursor.url(saved), let art = try? VirtualCursor.read(url) {
+            apply(saved, artwork: art)
+        } else {
+            select("arrow")
+        }
+    }
+
+    private func remove(_ name: String) {
+        do {
+            try VirtualCursor.remove(name)
+            styles = VirtualCursor.styles
+            if lastCustom == name {
+                lastCustom = nil
+                UserDefaults.standard.removeObject(forKey: VirtualCursor.customKey)
             }
-        })
-        .accessibilityLabel(NCLRT("ui.mosue.indica.or.s.yle"))
-        .accessibilityValue(title)
-        .accessibilityIdentifier("nclr.touch.cursorStyle")
-        .disabled(busy || styles.isEmpty)
+            if UserDefaults.standard.string(forKey: VirtualCursor.styleKey) == name {
+                select("arrow")
+            }
+            duplicate = false
+        } catch {
+            failure = NCLRT("ui.delete.failed.2") + error.localizedDescription
+        }
+    }
+
+    private func refreshCursorFolder() {
+        do {
+            try FileManager.default.createDirectory(at: VirtualCursor.directory, withIntermediateDirectories: true)
+            let old = styles
+            styles = VirtualCursor.styles
+            if let lastCustom, !styles.contains(lastCustom) {
+                self.lastCustom = nil
+                UserDefaults.standard.removeObject(forKey: VirtualCursor.customKey)
+                if UserDefaults.standard.string(forKey: VirtualCursor.styleKey) == lastCustom {
+                    select("arrow")
+                    selectedSegment = 2
+                }
+            }
+            if old != styles { duplicate = false }
+        } catch {
+            failure = error.localizedDescription
+        }
+    }
+
+    private func importPendingCopy() {
+        guard let url = model.pendingCursorCopy else { return }
+        model.pendingCursorCopy = nil
+        busy = true
+        model.cursorLog("reading and validating")
+        Task {
+            defer { busy = false }
+            do {
+                let imported = try await Task.detached(priority: .userInitiated) {
+                    try VirtualCursor.importCursor(url)
+                }.value
+                model.cursorLog(imported.duplicate ? "reused existing file" : "saved new file")
+                styles = VirtualCursor.styles
+                apply(imported.name, artwork: imported.artwork)
+                duplicate = imported.duplicate
+                model.cursorLog("preview updated")
+            } catch {
+                let reason = error as NSError
+                model.cursorLog("import failed \(reason.domain) \(reason.code)")
+                if (error as? CocoaError)?.code == .fileWriteOutOfSpace {
+                    failure = NCLRT("ui.insufficient.storage.space.to.save")
+                } else {
+                    failure = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    private func selectSegment(_ segment: Int) {
+        switch segment {
+        case 0: select("dot")
+        case 1: select("arrow")
+        case 2:
+            selectedSegment = 2
+            refreshCursorFolder()
+            duplicate = false
+            if let lastCustom, styles.contains(lastCustom) {
+                select(lastCustom)
+            } else if let first = styles.dropFirst(2).first {
+                select(first)
+            }
+        default: break
+        }
+    }
+
+    private var importedStyles: some View {
+        Menu {
+            ForEach(styles.dropFirst(2), id: \.self) { style in
+                Button { select(style) } label: {
+                    if lastCustom == style {
+                        Label(style, systemImage: "checkmark")
+                    } else {
+                        Text(verbatim: style)
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(title).lineLimit(1).truncationMode(.middle)
+                Image(systemName: "chevron.down").font(.caption)
+            }
+            .foregroundColor(model.color("current"))
+        }
+        .disabled(busy)
+        .accessibilityIdentifier("nclr.touch.importedCursors")
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                Text(NCLRT("ui.virtual.mouse")).foregroundColor(model.color("ink")).accessibilityHidden(true)
+                Text(NCLRT("ui.virtual.mouse.1")).foregroundColor(model.color("ink")).accessibilityHidden(true)
                 Spacer(minLength: 0)
                 ZStack {
                     RoundedRectangle(cornerRadius: 10).fill(Color(white: 0.45))
@@ -548,30 +829,66 @@ private struct VirtualCursorOptions: View {
                     ExistingPageView(view: toggle).frame(width: toggle.intrinsicContentSize.width, height: 44)
                 }
             }
-            Text(NCLRT("ui.af.er.opening.drag.he"))
+            Text(NCLRT("ui.after.opening.drag.the.screen"))
                 .font(.system(size: 11)).foregroundColor(model.color("subdued"))
             if !model.flag("virtualMouseEnabled"), let toggle = model.values["showTouchCursor"] as? UISwitch {
                 HStack(spacing: 8) {
-                    Text(NCLRT("ui.show.poin.er")).accessibilityHidden(true)
+                    Text(NCLRT("ui.show.pointer")).accessibilityHidden(true)
                     Spacer(minLength: 0)
                     ExistingPageView(view: toggle).frame(width: toggle.intrinsicContentSize.width, height: 44)
                 }
-                Text(NCLRT("ui.displays.he.ouch.poin.loca"))
+                Text(NCLRT("ui.displays.the.touch.point.location"))
                     .font(.system(size: 11)).foregroundColor(model.color("subdued"))
             }
             HStack {
-                Text(NCLRT("ui.mosue.indica.or.s.yle"))
+                Text(NCLRT("ui.mosue.indicator.style")).fixedSize()
                 Spacer(minLength: 4)
-                Text(title).lineLimit(1).truncationMode(.middle).foregroundColor(model.color("current"))
+                if selectedSegment == 2 && styles.count > 2 { importedStyles }
             }.padding(.top, 8)
-            styleSlider.frame(height: 36)
-            Button { importing = true } label: {
-                Label(NCLRT("ui.add.new.style.png.ani"), systemImage: "plus.circle").frame(minHeight: 44)
+            CursorStyleSegments(selection: selectedSegment, select: selectSegment)
+                .frame(maxWidth: .infinity).frame(height: 44)
+                .disabled(busy || styles.isEmpty)
+            if selectedSegment == 2 {
+                HStack(spacing: 4) {
+                    Button {
+                        duplicate = false
+                        if !model.pickCursor() {
+                            failure = NCLRT("ui.unable.to.open.the.file")
+                        }
+                    } label: {
+                        Label(NCLRT("ui.add.new.style.png.ani.1"), systemImage: "plus.circle")
+                            .font(.system(size: 13, weight: .semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(minHeight: 44)
+                    }
+                    .buttonStyle(.plain).foregroundColor(model.color("accent"))
+                    .accessibilityIdentifier("nclr.touch.addCursor")
+                    Spacer(minLength: 0)
+                    if busy {
+                        ProgressView()
+                    } else if styles.count > 2 {
+                        Menu {
+                            ForEach(styles.dropFirst(2), id: \.self) { name in
+                                Button(name, role: .destructive) { pendingRemoval = name }
+                            }
+                        } label: {
+                            Image(systemName: "trash").frame(width: 44, height: 44)
+                        }
+                        .accessibilityLabel(NCLRT("ui.delete.imported.pointers"))
+                        .accessibilityIdentifier("nclr.touch.deleteCursor")
+                    }
+                }
+                .disabled(busy)
+                Text(NCLRT("ui.you.can.also.copy.the"))
+                    .font(.caption).foregroundColor(model.color("subdued"))
+                    .fixedSize(horizontal: false, vertical: true)
+                if duplicate {
+                    Text(NCLRT("ui.the.pointer.has.been.imported"))
+                        .font(.caption).foregroundColor(model.color("subdued"))
+                }
             }
-            .buttonStyle(.plain).foregroundColor(model.color("accent")).disabled(busy)
-            .accessibilityIdentifier("nclr.touch.addCursor")
             HStack {
-                Text(NCLRT("ui.poin.er.size"))
+                Text(NCLRT("ui.pointer.size"))
                 Spacer()
                 Text("\(points) pt").monospacedDigit().foregroundColor(model.color("current"))
             }
@@ -580,38 +897,31 @@ private struct VirtualCursorOptions: View {
                 UserDefaults.standard.set(points, forKey: VirtualCursor.sizeKey)
             }), in: Double(VirtualCursor.sizes.lowerBound)...Double(VirtualCursor.sizes.upperBound), step: 1)
             .frame(height: 44)
-            .accessibilityLabel(NCLRT("ui.poin.er.size")).accessibilityValue("\(points) pt")
+            .accessibilityLabel(NCLRT("ui.pointer.size")).accessibilityValue("\(points) pt")
             .accessibilityIdentifier("nclr.touch.cursorSize")
         }
         .font(.system(size: 14, weight: .semibold))
         .foregroundColor(model.color("ink"))
         .tint(model.color("accent"))
         .onAppear {
-            points = VirtualCursor.points
-            styles = VirtualCursor.styles
-            select(VirtualCursor.selected())
+            if styles.isEmpty { restoreStyle() }
+            if selectedSegment == 2 { refreshCursorFolder() }
+            importPendingCopy()
         }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.png, UTType(filenameExtension: "ani") ?? .data]) { result in
-            guard case .success(let url) = result else {
-                failure = NCLRT("ui.the.selec.ed.files.could")
-                return
-            }
-            busy = true
-            Task {
-                defer { busy = false }
-                do {
-                    let name = try await Task.detached(priority: .userInitiated) {
-                        try VirtualCursor.importCursor(url)
-                    }.value
-                    styles = VirtualCursor.styles
-                    select(name)
-                } catch {
-                    failure = NCLRT("ui.select.png.ani.cursor.limit")
-                }
-            }
+        .onChange(of: model.pendingCursorCopy) { _ in importPendingCopy() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            if selectedSegment == 2 && !busy { refreshCursorFolder() }
         }
-        .alert(NCLRT("ui.mouse.ex.ure.canno.be"), isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button(NCLRT("ui.ok")) { failure = nil }
+        .alert(NCLRT("ui.delete.pointer.style"), isPresented: Binding(
+            get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }
+        ), presenting: pendingRemoval) { name in
+            Button(NCLRT("ui.cancel.3"), role: .cancel) {}
+            Button(NCLRT("ui.delete.1"), role: .destructive) { remove(name) }
+        } message: { name in
+            Text(String(format: NCLRT("ui.will.be.removed.from.the"), name))
+        }
+        .alert(NCLRT("ui.mouse.texture.cannot.be.used"), isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            Button(NCLRT("ui.ok.1")) { failure = nil }
         } message: { Text(failure ?? "") }
     }
 }
@@ -634,9 +944,9 @@ private struct LauncherPage: View {
 
     private var toolbarTitle: String? {
         switch page {
-        case "versions": return NCLRT("ui.versions")
+        case "versions": return NCLRT("ui.versions.1")
         case "mods", "pack": return model.text("title")
-        case "touch": return NCLRT("ui.touch")
+        case "touch": return NCLRT("ui.touch.3")
         default: return nil
         }
     }
@@ -649,13 +959,13 @@ private struct LauncherPage: View {
                 ToolbarItemGroup(placement: .primaryAction) {
                     switch page {
                     case "versions":
-                        toolbarButton(NCLRT("ui.add.version"), symbol: "plus", action: "add")
+                        toolbarButton(NCLRT("ui.add.version.1"), symbol: "plus", action: "add")
                     case "touch":
-                        toolbarButton(NCLRT("ui.edi.sec.ion"), symbol: "slider.horizontal.3", action: "edit")
+                        toolbarButton(NCLRT("ui.edit.section.1"), symbol: "slider.horizontal.3", action: "edit")
                     default:
-                        toolbarButton(page == "mods" ? NCLRT("ui.impor.module") : NCLRT("ui.import"),
+                        toolbarButton(page == "mods" ? NCLRT("ui.import.module.1") : NCLRT("ui.import.1"),
                                       symbol: "square.and.arrow.down", action: "import")
-                        toolbarButton(NCLRT("ui.download"), symbol: "arrow.down.circle", action: "download")
+                        toolbarButton(NCLRT("ui.download.1"), symbol: "arrow.down.circle", action: "download")
                     }
                 }
             }
@@ -709,12 +1019,12 @@ private struct LauncherPage: View {
                 VStack(alignment: .trailing, spacing: 8) {
                     VStack(spacing: 8) {
                         HStack(spacing: 8) {
-                            stat(NCLRT("ui.module.enabled"), "puzzlepiece.fill", "modCount", 2, compactStats)
-                            stat(NCLRT("ui.game.example"), "square.stack.3d.up.fill", "versionCount", 1, compactStats)
+                            stat(NCLRT("ui.module.enabled.1"), "puzzlepiece.fill", "modCount", 2, compactStats)
+                            stat(NCLRT("ui.game.example.1"), "square.stack.3d.up.fill", "versionCount", 1, compactStats)
                         }
                         HStack(spacing: 8) {
-                            stat(NCLRT("ui.shader.packs"), "sun.max.fill", "shaderCount", 3, compactStats)
-                            stat(NCLRT("ui.resource.packs"), "shippingbox.fill", "packCount", 4, compactStats)
+                            stat(NCLRT("ui.shader.packs.1"), "sun.max.fill", "shaderCount", 3, compactStats)
+                            stat(NCLRT("ui.resource.packs.1"), "shippingbox.fill", "packCount", 4, compactStats)
                         }
                     }
                     .frame(width: cardWidth * 2 + 8)
@@ -730,7 +1040,7 @@ private struct LauncherPage: View {
                             .frame(width: min(size.width * 0.32, 244))
                     }
                     if model.flag("memoryExit") {
-                        Label(NCLRT("ui.memory.exit.render.distance.warning"), systemImage: "exclamationmark.triangle.fill")
+                        Label(NCLRT("ui.the.game.likely.crashed.last"), systemImage: "exclamationmark.triangle.fill")
                             .font(.caption.weight(.medium))
                             .foregroundStyle(.yellow)
                             .multilineTextAlignment(.leading)
@@ -789,7 +1099,7 @@ private struct LauncherPage: View {
             }
             Divider()
             Button { model.action("open", ["page": 1]) } label: {
-                Label(NCLRT("ui.manage.versions"), systemImage: "square.stack.3d.up")
+                Label(NCLRT("ui.manage.versions.1"), systemImage: "square.stack.3d.up")
             }
         } label: {
             HStack(spacing: 9) {
@@ -846,7 +1156,7 @@ private struct LauncherPage: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if model.flag("cancelVisible") {
-                Button(NCLRT("ui.cancel")) { model.action("cancel", [:]) }
+                Button(NCLRT("ui.cancel.1")) { model.action("cancel", [:]) }
                     .font(.subheadline.bold()).buttonStyle(.plain).frame(minHeight: 44)
             }
         }
@@ -860,7 +1170,7 @@ private struct LauncherPage: View {
                 card {
                     HStack(spacing: 12) {
                         rowTitle(row).padding(.vertical, 14)
-                        button(row.current ? NCLRT("ui.current") : NCLRT("ui.select"), width: 80) {
+                        button(row.current ? NCLRT("ui.current.1") : NCLRT("ui.select.1"), width: 80) {
                             model.action("select", ["index": row.index])
                         }
                     }
@@ -875,7 +1185,7 @@ private struct LauncherPage: View {
                             text(model.text("status"), 11, .semibold, "progressLabel")
                             progress(track: "versionTrack", tint: "versionProgress")
                         }
-                        button(NCLRT("ui.cancel"), font: 11, width: 56, height: 44) { model.action("cancel", [:]) }
+                        button(NCLRT("ui.cancel.3"), font: 11, width: 56, height: 44) { model.action("cancel", [:]) }
                             .disabled(!model.flag("cancelEnabled"))
                     }
                     .padding(.leading, 16)
@@ -892,7 +1202,7 @@ private struct LauncherPage: View {
             if !model.text("refusals").isEmpty {
                 card {
                     VStack(alignment: .leading, spacing: 5) {
-                        text(NCLRT("ui.wasm.behavior.no.loaded.rela"), 12, .semibold, "warningTitle")
+                        text(NCLRT("ui.wasm.behavior.not.loaded.related.1"), 12, .semibold, "warningTitle")
                         text(model.text("refusals"), 10, .regular, "warningBody")
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -915,7 +1225,7 @@ private struct LauncherPage: View {
                             text(row.title, 14, .semibold, "rowTitle")
                             text(row.detail, 10, .regular, "detail")
                             if row.warning {
-                                text(NCLRT("ui.versions.do.no.ma.ch"), 11, .medium, "orange")
+                                text(NCLRT("ui.versions.do.not.match.and.1"), 11, .medium, "orange")
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -932,19 +1242,19 @@ private struct LauncherPage: View {
                                     Button {
                                         model.action("details", ["index": row.index])
                                     } label: {
-                                        Label(NCLRT("ui.details"), systemImage: "info.circle")
+                                        Label(NCLRT("ui.details.1"), systemImage: "info.circle")
                                     }
                                 }
                                 Button(role: .destructive) {
                                     model.action("delete", ["index": row.index, "id": row.id])
                                 } label: {
-                                    Label(NCLRT("ui.delete"), systemImage: "trash")
+                                    Label(NCLRT("ui.delete.1"), systemImage: "trash")
                                 }
                             } label: {
                                 Image(systemName: "ellipsis")
                                     .frame(width: 44, height: 44)
                             }
-                            .accessibilityLabel(NCLRT("ui.managemen") + row.title)
+                            .accessibilityLabel(NCLRT("ui.management.1") + row.title)
                         }
                     }
                     .padding(.horizontal, 16)
@@ -975,57 +1285,57 @@ private struct LauncherPage: View {
 
     private func touchOptions(stacked: Bool) -> some View {
         settingsCard(spacing: 10, horizontal: 14, vertical: 12) {
-            touchSelector(NCLRT("ui.touch.con.roller"), "controller")
+            touchSelector(NCLRT("ui.touch.controller.1"), "controller")
             if model.flag("touchpad") {
                 if stacked {
                     VStack(alignment: .leading, spacing: 12) {
-                        touchSelector(NCLRT("ui.movement"), "movement")
-                        touchSelector(NCLRT("ui.interaction"), "interaction")
+                        touchSelector(NCLRT("ui.movement.1"), "movement")
+                        touchSelector(NCLRT("ui.interaction.1"), "interaction")
                     }
                 } else {
                     HStack(alignment: .top, spacing: 12) {
-                        touchSelector(NCLRT("ui.movement"), "movement")
-                        touchSelector(NCLRT("ui.interaction"), "interaction")
+                        touchSelector(NCLRT("ui.movement.1"), "movement")
+                        touchSelector(NCLRT("ui.interaction.1"), "interaction")
                     }
                 }
                 if model.flag("touchpadJoystick") {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
-                            text(NCLRT("ui.joystick.sprint"), 14, .semibold, "ink").accessibilityHidden(true)
+                            text(NCLRT("ui.joystick.sprint.1"), 14, .semibold, "ink").accessibilityHidden(true)
                             Spacer()
                             control("joystickSprint", intrinsic: true)
                         }
-                        text(NCLRT("ui.sprin.when.pushing.he.joys"), 11, .regular, "subdued")
+                        text(NCLRT("ui.sprint.when.pushing.the.joystick"), 11, .regular, "subdued")
                     }
                 }
             }
             VStack(alignment: .leading, spacing: 4) {
-                text(NCLRT("ui.view.sensi.ivi.y"), 14, .semibold, "ink").accessibilityHidden(true)
+                text(NCLRT("ui.view.sensitivity.1"), 14, .semibold, "ink").accessibilityHidden(true)
                 HStack(spacing: 10) {
                     control("sensitivity", height: 44)
                     text(model.text("sensitivityValue"), 11, .semibold, "current")
                         .frame(width: 56, alignment: .trailing)
                 }
-                text(NCLRT("ui.the.angular.veloci.y.of"), 11, .regular, "subdued")
+                text(NCLRT("ui.the.angular.velocity.when.dragging"), 11, .regular, "subdued")
             }
             VStack(alignment: .leading, spacing: 4) {
-                text(NCLRT("ui.accelera.ion.sensi.ivi.y"), 14, .semibold, "ink").accessibilityHidden(true)
+                text(NCLRT("ui.acceleration.sensitivity.1"), 14, .semibold, "ink").accessibilityHidden(true)
                 HStack(spacing: 10) {
                     control("accelerationSensitivity", height: 44)
                     text(model.text("accelerationSensitivityValue"), 11, .semibold, "current")
                         .frame(width: 56, alignment: .trailing)
                 }
-                text(NCLRT("ui.increases.he.view.ro.a"), 11, .regular, "subdued")
+                text(NCLRT("ui.increases.the.view.rotation.speed.1"), 11, .regular, "subdued")
             }
             VirtualCursorOptions(model: model)
             VStack(alignment: .leading, spacing: 4) {
-                text(NCLRT("ui.vir.ual.mouse.speed"), 14, .semibold, "ink").accessibilityHidden(true)
+                text(NCLRT("ui.virtual.mouse.speed.1"), 14, .semibold, "ink").accessibilityHidden(true)
                 HStack(spacing: 10) {
                     control("virtualMouseSpeed", height: 44)
                     text(model.text("virtualMouseSpeedValue"), 11, .semibold, "current")
                         .frame(width: 56, alignment: .trailing)
                 }
-                text(NCLRT("ui.the.poin.er.movemen.speed"), 11, .regular, "subdued")
+                text(NCLRT("ui.the.pointer.movement.speed.in.1"), 11, .regular, "subdued")
             }
         }
     }
@@ -1040,7 +1350,7 @@ private struct LauncherPage: View {
 
     private var touchPreview: some View {
         settingsCard(spacing: 10, horizontal: 14, vertical: 12) {
-            text(NCLRT("ui.curren.layou"), 15, .semibold, "ink")
+            text(NCLRT("ui.current.layout.1"), 15, .semibold, "ink")
             if model.flag("touchpad") {
                 control("scene", height: 44)
             }
@@ -1052,7 +1362,7 @@ private struct LauncherPage: View {
             }
             if model.flag("touchpad") {
                 VStack(alignment: .leading, spacing: 6) {
-                    text(NCLRT("ui.scene.opaci.y"), 14, .semibold, "ink")
+                    text(NCLRT("ui.scene.opacity.1"), 14, .semibold, "ink")
                     ForEach(opacityControls) { scene in
                         VStack(alignment: .leading, spacing: 2) {
                             text(scene.title, 13, .regular, "sceneCaption").accessibilityHidden(true)
@@ -1060,7 +1370,7 @@ private struct LauncherPage: View {
                                 controlView(scene.slider, height: 44)
                                 text(model.text(scene.id), 11, .semibold, "current")
                                     .frame(width: 48, alignment: .trailing)
-                                    .accessibilityLabel(scene.title + NCLRT("ui.opaci.y.percen.age"))
+                                    .accessibilityLabel(scene.title + NCLRT("ui.opacity.percentage.1"))
                             }
                         }
                     }
@@ -1075,14 +1385,14 @@ private struct LauncherPage: View {
 
     private var settings: some View {
         Group {
-            text(NCLRT("ui.settings"), 28, .bold, "title").accessibilityAddTraits(.isHeader)
+            text(NCLRT("ui.settings.1"), 28, .bold, "title").accessibilityAddTraits(.isHeader)
             settingsCard(spacing: 8) {
-                eyebrow(NCLRT("ui.appearance"))
+                eyebrow(NCLRT("ui.appearance.1"))
                 control("theme")
                 Divider()
                 Button { model.action("editBackground", [:]) } label: {
-                    inputHeader(NCLRT("ui.launcher.background"), icon: "photo.on.rectangle.angled") {
-                        Text(NCLRT("ui.edi.background.and.charac.ers")).font(.subheadline)
+                    inputHeader(NCLRT("ui.launcher.background.1"), icon: "photo.on.rectangle.angled") {
+                        Text(NCLRT("ui.edit.background.and.characters.1")).font(.subheadline)
                         Image(systemName: "chevron.right").font(.caption.bold())
                     }
                     .frame(minHeight: 44).contentShape(Rectangle())
@@ -1092,71 +1402,80 @@ private struct LauncherPage: View {
                 .accessibilityIdentifier("nclr.settings.background")
             }
             settingsCard(spacing: 7) {
-                eyebrow(NCLRT("ui.resource.download"))
+                eyebrow(NCLRT("ui.resource.download.1"))
                 control("source", height: 44)
-                text(NCLRT("ui.the.domes.ic.source.is"), 12, .regular, "body")
-                settingValue(NCLRT("ui.download.and.share"), "concurrencyValue")
+                text(NCLRT("ui.the.domestic.source.is.provided.1"), 12, .regular, "body")
+                settingValue(NCLRT("ui.download.and.share.1"), "concurrencyValue")
                 control("downloadConcurrency")
-                text(NCLRT("ui.download.1.64.resource.files.2"), 11, .regular, "subdued")
+                text(NCLRT("ui.download.1.64.resource.files.1"), 11, .regular, "subdued")
             }
             settingsCard(spacing: 7) {
-                inputHeader(NCLRT("ui.more.versions.online"), icon: "network") {
+                inputHeader(NCLRT("ui.more.versions.online.1"), icon: "network") {
                     control("moreServerVersions", intrinsic: true)
                 }
-                text(NCLRT("ui.au.oma.ically.de.ec"), 12, .regular, "body")
+                text(NCLRT("ui.automatically.recognizes.the.java.edition"), 12, .regular, "body")
             }
             settingsCard(spacing: 7) {
-                settingValue(NCLRT("ui.wasm.module.memory"), "wasmValue")
+                settingValue(NCLRT("ui.wasm.module.memory.1"), "wasmValue")
                 control("wasm")
-                text(NCLRT("ui.the.maximum.linear.memory.shared.2"),
+                text(NCLRT("ui.the.maximum.linear.memory.shared.1"),
                      11, .regular, "subdued")
             }
             settingsCard(spacing: 7) {
-                settingValue(NCLRT("ui.wasm.module.execu.ion.s"), "guestStackValue")
+                settingValue(NCLRT("ui.wasm.module.execution.stack"), "guestStackValue")
                 control("guestStack", height: 44)
-                text(NCLRT("ui.balanced.mode.is.used.by"),
+                text(NCLRT("ui.balanced.mode.is.used.by.1"),
                      11, .regular, "subdued")
             }
             settingsCard(spacing: 7) {
-                settingValue(NCLRT("ui.wasm.module.single.invoca.ion"), "callBudgetValue")
+                settingValue(NCLRT("ui.wasm.module.single.invocation.time"), "callBudgetValue")
                 control("callBudget", height: 44)
-                text(NCLRT("ui.au.oma.ically.adop.s"),
+                text(NCLRT("ui.automatically.adopts.the.longest.time"),
                      11, .regular, "subdued")
             }
             settingsCard(spacing: 0) {
                 HStack(spacing: 14) {
                     VStack(alignment: .leading, spacing: 6) {
-                        eyebrow(NCLRT("ui.in.erface.anima.ion"))
-                        text(NCLRT("ui.when.enabled.a.dynamic.gaussian.2"),
+                        eyebrow(NCLRT("ui.interface.animation.1"))
+                        text(NCLRT("ui.when.enabled.a.dynamic.gaussian.1"),
                              12, .regular, "body")
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     control("motion", intrinsic: true)
                 }
+                Divider().padding(.vertical, 12)
+                HStack(spacing: 14) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        eyebrow(NCLRT("ui.launcher.splash.screen"))
+                        text(NCLRT("ui.when.disabled.the.next.time"), 12, .regular, "body")
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    control("launchIntro", intrinsic: true)
+                }
             }
             settingsCard(spacing: 5, horizontal: 14, vertical: 10) {
-                inputHeader(model.flag("gyroAvailable") ? NCLRT("ui.gyroscope.view") : NCLRT("ui.this.device.does.no.suppor"), icon: "gyroscope") {
+                inputHeader(model.flag("gyroAvailable") ? NCLRT("ui.gyroscope.view.1") : NCLRT("ui.this.device.does.not.support.1"), icon: "gyroscope") {
                     control("gyroEnabled", intrinsic: true)
                 }
                 inputSlider("gyro", value: "gyroValue", valueWidth: 42)
                 axisRows("gyroAxes")
             }
             settingsCard(spacing: 5, horizontal: 14, vertical: 10) {
-                inputHeader(NCLRT("ui.ex.ernal.mouse"), icon: "computermouse") { EmptyView() }
-                text(NCLRT("ui.the.ouch.bu.ons.are"), 11, .regular, "mouseHint")
+                inputHeader(NCLRT("ui.external.mouse.1"), icon: "computermouse") { EmptyView() }
+                text(NCLRT("ui.the.touch.buttons.are.automatically.1"), 11, .regular, "mouseHint")
                 if !model.text("diagnostics").isEmpty {
                     text(model.text("diagnostics"), 12, .medium, "diagnostics")
                         .accessibilityIdentifier("nclr.settings.rawMouseDiagnostics")
                 }
                 inputSlider("mouseLookSensitivity", value: "mouseLookSensitivityValue", valueWidth: 56,
-                            label: NCLRT("ui.sensi.ivi.y.mul.iplier"))
+                            label: NCLRT("ui.sensitivity.multiplier.1"))
             }
             settingsCard(spacing: 6) {
-                eyebrow(NCLRT("ui.about"))
+                eyebrow(NCLRT("ui.about.1"))
                 text(model.text("about"), 11, .regular, "status")
             }
             Button { model.action("clear", [:]) } label: {
-                Text(NCLRT("ui.clear.local.launcher.da.a"))
+                Text(NCLRT("ui.clear.local.launcher.data.1"))
                     .font(.system(size: 15, weight: .semibold))
                     .frame(maxWidth: .infinity, minHeight: 42)
             }
@@ -1195,7 +1514,7 @@ private struct LauncherPage: View {
     }
 
     private func inputSlider(_ key: String, value: String, valueWidth: CGFloat,
-                             label: String = NCLRT("ui.sensitivity")) -> some View {
+                             label: String = NCLRT("ui.sensitivity.1")) -> some View {
         HStack(spacing: 10) {
             text(label, 12, .medium, "caption")
             control(key)

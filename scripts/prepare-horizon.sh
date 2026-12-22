@@ -117,15 +117,24 @@ KEYBINDS_PREVIEW_PATCH="$ROOT/patches/nclr-keybinds-touch-preview.patch"
 ANIMATED_CURSOR_PATCH="$ROOT/patches/nclr-animated-cursor.patch"
 PREVIEW_RENDER_PATCH="$ROOT/patches/nclr-keybinds-preview-render.patch"
 VISIBILITY_PATCH="$ROOT/patches/nclr-terrain-visibility.patch"
+TERRAIN_GUARDS_PATCH="$ROOT/patches/nclr-terrain-guards.patch"
 PASSENGER_API_PATCH="$ROOT/patches/nclr-entity-passenger-api.patch"
 FRAMEGEN_PATCH="$ROOT/patches/nclr-framegen-performance.patch"
+GRAPHICS_PREFS_PATCH="$ROOT/patches/nclr-ios-graphics-preferences.patch"
+IOS_RENDER_RESUME_PATCH="$ROOT/patches/nclr-ios-render-resume.patch"
+GAME_LOADING_PATCH="$ROOT/patches/nclr-game-loading.patch"
+BRANDING_PATCH="$ROOT/patches/nclr-branding.patch"
+TOAST_PATCH="$ROOT/patches/nclr-advancement-toasts.patch"
+COMMAND_PATCH="$ROOT/patches/nclr-clicked-commands.patch"
+BOOK_PROMPT_PATCH="$ROOT/patches/nclr-book-prompt.patch"
+MENU_PROGRESS_PATCH="$ROOT/patches/nclr-menu-progress.patch"
 
 # Existing builds may already have any of the independent overlays below.
 # Include them in the scratch reverse check: the preview and passenger
 # overlays change files also touched by earlier patches in the series.
 check_current_overlays() {
     local overlay
-    for overlay in "$PREVIEW_RENDER_PATCH" "$VISIBILITY_PATCH" "$PASSENGER_API_PATCH" "$FRAMEGEN_PATCH"; do
+    for overlay in "$PREVIEW_RENDER_PATCH" "$VISIBILITY_PATCH" "$TERRAIN_GUARDS_PATCH" "$PASSENGER_API_PATCH" "$FRAMEGEN_PATCH" "$GRAPHICS_PREFS_PATCH" "$IOS_RENDER_RESUME_PATCH" "$GAME_LOADING_PATCH" "$BRANDING_PATCH" "$TOAST_PATCH" "$COMMAND_PATCH" "$BOOK_PROMPT_PATCH" "$MENU_PROGRESS_PATCH"; do
         if apply_horizon_patch --reverse --check "$overlay" 2>/dev/null; then
             set -- "$@" "$overlay"
         fi
@@ -367,6 +376,10 @@ if ! apply_horizon_patch --reverse --check "$VISIBILITY_PATCH" 2>/dev/null; then
     apply_horizon_patch "$VISIBILITY_PATCH"
 fi
 
+if ! apply_horizon_patch --reverse --check "$TERRAIN_GUARDS_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$TERRAIN_GUARDS_PATCH"
+fi
+
 # Mod API: a mob may ride a player, with a mod-chosen seat offset for carrying.
 if ! apply_horizon_patch --reverse --check "$PASSENGER_API_PATCH" 2>/dev/null; then
     apply_horizon_patch "$PASSENGER_API_PATCH"
@@ -375,6 +388,35 @@ fi
 if ! apply_horizon_patch --reverse --check "$FRAMEGEN_PATCH" 2>/dev/null; then
     apply_horizon_patch "$FRAMEGEN_PATCH"
 fi
+
+if ! apply_horizon_patch --reverse --check "$GRAPHICS_PREFS_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$GRAPHICS_PREFS_PATCH"
+fi
+
+if ! apply_horizon_patch --reverse --check "$IOS_RENDER_RESUME_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$IOS_RENDER_RESUME_PATCH"
+fi
+
+if ! apply_horizon_patch --reverse --check "$GAME_LOADING_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$GAME_LOADING_PATCH"
+fi
+
+if ! apply_horizon_patch --reverse --check "$BRANDING_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$BRANDING_PATCH"
+fi
+if ! apply_horizon_patch --reverse --check "$TOAST_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$TOAST_PATCH"
+fi
+if ! apply_horizon_patch --reverse --check "$COMMAND_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$COMMAND_PATCH"
+fi
+if ! apply_horizon_patch --reverse --check "$BOOK_PROMPT_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$BOOK_PROMPT_PATCH"
+fi
+if ! apply_horizon_patch --reverse --check "$MENU_PROGRESS_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$MENU_PROGRESS_PATCH"
+fi
+python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 
 # The two standalone source directories belong to the new protocol layer.
 for module in protocol:protocol/src/adapter/pre_config client:client/src/multiversion; do
