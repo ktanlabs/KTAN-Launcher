@@ -125,7 +125,7 @@ private enum NCLRAPIError: LocalizedError {
         switch self {
         case .invalidURL: NCLRT("ui.the.resource.source.returned.an.1")
         case .invalidResponse: NCLRT("ui.the.resource.source.returned.unreadable.1")
-        case let .http(code, message): message ?? String(format: NCLRT("ui.network.request.failed.http"), code)
+        case let .http(code, message): message ?? String(format: NCLRT("ui.network.request.failed.http"), String(describing: code))
         case .missingFileHash: NCLRT("ui.the.source.does.not.provide.1")
         case .invalidProjectType: NCLRT("ui.the.item.type.returned.by.1")
         }
@@ -927,7 +927,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         } catch {
             let ns = error as NSError
             job.state = .failed
-            job.error = String(format: NCLRT("ui.unable.to.create.download.directory"), ns.domain, ns.code, ns.localizedDescription)
+            job.error = String(format: NCLRT("ui.unable.to.create.download.directory"), String(describing: ns.domain), String(describing: ns.code), String(describing: ns.localizedDescription))
             jobs[id] = job
             persistLocked()
             lock.unlock()
@@ -1073,7 +1073,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
                 if let path = job.resumeDataPath { try? fileManager.removeItem(atPath: path) }
                 job.resumeDataPath = nil
                 let wait = Int(response.value(forHTTPHeaderField: "Retry-After") ?? "") ?? 0
-                retryLocked(job, reason: String(format: NCLRT("ui.module.download.failed.http.please"), code), retryAfter: wait)
+                retryLocked(job, reason: String(format: NCLRT("ui.module.download.failed.http.please"), String(describing: code)), retryAfter: wait)
                 return
             }
         }
@@ -1103,7 +1103,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
             processInBackground(id)
         } catch {
             let ns = error as NSError
-            fail(id, error: String(format: NCLRT("ui.failed.to.download.to.temporary"), ns.domain, ns.code, ns.localizedDescription))
+            fail(id, error: String(format: NCLRT("ui.failed.to.download.to.temporary"), String(describing: ns.domain), String(describing: ns.code), String(describing: ns.localizedDescription)))
         }
     }
 
@@ -1135,7 +1135,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
             }
             job.state = .failed
             job.bytesPerSecond = 0
-            job.error = String(format: NCLRT("ui.foreground.download.cannot.create.file"), ns.domain, ns.code)
+            job.error = String(format: NCLRT("ui.foreground.download.cannot.create.file"), String(describing: ns.domain), String(describing: ns.code))
             jobs[id] = job
             persistLocked()
             lock.unlock()
@@ -1397,18 +1397,18 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
             var recoveryNote: String?
             if newFilePromoted {
                 do { try fileManager.removeItem(at: target) }
-                catch { recoveryNote = String(format: NCLRT("ui.unable.to.remove.files.from"), error.localizedDescription) }
+                catch { recoveryNote = String(format: NCLRT("ui.unable.to.remove.files.from"), String(describing: error.localizedDescription)) }
             }
             if oldMoved {
                 do { try fileManager.moveItem(at: backup, to: target) }
                 catch {
-                    recoveryNote = String(format: NCLRT("ui.old.resources.are.still.stored"), backup.lastPathComponent, error.localizedDescription)
+                    recoveryNote = String(format: NCLRT("ui.old.resources.are.still.stored"), String(describing: backup.lastPathComponent), String(describing: error.localizedDescription))
                 }
             }
             try? fileManager.removeItem(at: stagingCopy)
             if let recoveryNote {
                 throw NSError(domain: "NCLRDownloadCenter", code: 1, userInfo: [
-                    NSLocalizedDescriptionKey: String(format: NCLRT("ui.installation.failed.n"), error.localizedDescription, recoveryNote)
+                    NSLocalizedDescriptionKey: String(format: NCLRT("ui.installation.failed.n"), String(describing: error.localizedDescription), String(describing: recoveryNote))
                 ])
             }
             throw error
@@ -1849,9 +1849,9 @@ private final class NCLRDownloadCenterModel: ObservableObject {
     func installedSummary(for resource: NCLRResource) -> String? {
         guard let association = association(for: resource) else { return nil }
         if let update = updateVersions[association.id] {
-            return String(format: NCLRT("ui.can.be.updated.to"), update.version)
+            return String(format: NCLRT("ui.can.be.updated.to"), String(describing: update.version))
         }
-        return String(format: NCLRT("ui.installed.3"), association.version)
+        return String(format: NCLRT("ui.installed.3"), String(describing: association.version))
     }
 
     func refreshAssociations() { associationRevision += 1 }
@@ -2020,7 +2020,7 @@ private final class NCLRDownloadCenterModel: ObservableObject {
                     try? NCLRInstalledCatalog.put(updated)
                 }
             } catch {
-                updateCheckMessage = String(format: NCLRT("ui.community.update.check.failed"), error.localizedDescription)
+                updateCheckMessage = String(format: NCLRT("ui.community.update.check.failed"), String(describing: error.localizedDescription))
             }
         }
 
@@ -2060,9 +2060,9 @@ private final class NCLRDownloadCenterModel: ObservableObject {
             }
         }
         if updateVersions.isEmpty {
-            updateCheckMessage = String(format: NCLRT("ui.resources.checked.no.updates.available"), associations.count)
+            updateCheckMessage = String(format: NCLRT("ui.resources.checked.no.updates.available"), String(describing: associations.count))
         } else {
-            updateCheckMessage = String(format: NCLRT("ui.resource.updates.found"), updateVersions.count)
+            updateCheckMessage = String(format: NCLRT("ui.resource.updates.found"), String(describing: updateVersions.count))
         }
         refreshAssociations()
     }
@@ -2385,7 +2385,7 @@ private struct NCLRResourceRow: View {
             }
             .buttonStyle(.borderless)
             .tint(palette.foreground)
-            .accessibilityLabel(String(format: NCLRT("ui.select.a.version.and.install.1"), resource.name))
+            .accessibilityLabel(String(format: NCLRT("ui.select.a.version.and.install.1"), String(describing: resource.name)))
         }
     }
 
@@ -2408,7 +2408,7 @@ private struct NCLRResourceRow: View {
         }
         if let downloads = resource.downloads {
             Label(downloadCount(downloads), systemImage: "arrow.down")
-                .accessibilityLabel(String(format: NCLRT("ui.downloaded.times"), downloadCount(downloads))
+                .accessibilityLabel(String(format: NCLRT("ui.downloaded.times"), String(describing: downloadCount(downloads)))
                 .fixedSize(horizontal: true, vertical: false)
         }
         if let installedText {
@@ -2594,7 +2594,7 @@ private struct NCLRResourceDetailView: View {
                             Text(author).font(.subheadline).foregroundStyle(.secondary)
                         }
                         if let downloads = details.resource.downloads {
-                            Label(String(format: NCLRT("ui.downloads.4"), downloadCount(downloads), systemImage: "arrow.down")
+                            Label(String(format: NCLRT("ui.downloads.4"), String(describing: downloadCount(downloads)), systemImage: "arrow.down")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
@@ -2687,7 +2687,7 @@ private struct NCLRResourceDetailView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(!version.available)
-                .accessibilityLabel(String(format: NCLRT("ui.installed.version"), version.version))
+                .accessibilityLabel(String(format: NCLRT("ui.installed.version"), String(describing: version.version)))
             }
             HStack(spacing: 10) {
                 if version.fileSize > 0 { Text(byteCount(version.fileSize)) }
@@ -2703,11 +2703,11 @@ private struct NCLRResourceDetailView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             if !version.gameVersions.isEmpty {
-                Text(String(format: NCLRT("ui.game.versions"), version.gameVersions.joined(separator: ", ")))
+                Text(String(format: NCLRT("ui.game.versions"), String(describing: version.gameVersions.joined(separator: ", "))))
                     .font(.caption).foregroundStyle(.secondary)
             }
             if !version.dependencies.isEmpty {
-                Text(String(format: NCLRT("ui.dependencies.2"), version.dependencies.joined(separator: ", ")))
+                Text(String(format: NCLRT("ui.dependencies.2"), String(describing: version.dependencies.joined(separator: ", "))))
                     .font(.caption).foregroundStyle(.secondary)
             }
             if let changelog = version.changelog, !changelog.isEmpty {
@@ -2724,9 +2724,9 @@ private struct NCLRResourceDetailView: View {
         if resource.kind != .mods {
             lines.append(compatibilityDescription(version, currentGame: model.gameVersion))
         }
-        if !version.dependencies.isEmpty { lines.append(String(format: NCLRT("ui.dependencies.2"), version.dependencies.joined(separator: ", "))) }
+        if !version.dependencies.isEmpty { lines.append(String(format: NCLRT("ui.dependencies.2"), String(describing: version.dependencies.joined(separator: ", ")))) }
         if resource.kind == .mods, let installed = model.association(for: resource) {
-            lines.append(String(format: NCLRT("ui.will.be.updated.by.the"), installed.version))
+            lines.append(String(format: NCLRT("ui.will.be.updated.by.the"), String(describing: installed.version)))
         }
         return lines.joined(separator: "\n")
     }
@@ -2882,9 +2882,9 @@ private func compatibilityDescription(_ version: NCLRResourceVersion, currentGam
         return NCLRT("ui.minecraft.compatibility.is.unknown.ktan.1")
     }
     if version.gameVersions.contains(currentGame) {
-        return String(format: NCLRT("ui.the.source.statement.supports.minecraft.1"), currentGame)
+        return String(format: NCLRT("ui.the.source.statement.supports.minecraft.1"), String(describing: currentGame))
     }
-    return String(format: NCLRT("ui.the.source.does.not.declare.1"), currentGame)
+    return String(format: NCLRT("ui.the.source.does.not.declare.1"), String(describing: currentGame))
 }
 
 private func byteCount(_ bytes: Int64) -> String {

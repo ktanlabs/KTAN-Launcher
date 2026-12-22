@@ -295,7 +295,7 @@ private struct AccountWardrobeCard: View {
                             .frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())
                     }
-                    .accessibilityLabel(String(format: NCLRT("ui.account.settings.title"), String(describing: account.name)))
+                    .accessibilityLabel(String(format: NCLRT("ui.account.settings.title"), String(describing: String(describing: account.name))))
                     .accessibilityIdentifier("nclr.accounts.settings." + account.name)
                 }
         }
@@ -776,13 +776,13 @@ private struct AccountSheetContent: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(String(format: NCLRT("ui.account.choose.png"), String(describing: name), String(describing: text(key))))
+            .accessibilityLabel(String(format: NCLRT("ui.account.choose.png"), String(describing: String(describing: name)), String(describing: text(key))))
             if let clear {
                 Button { send(clear, [:]) } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(palette.secondary)
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
-                .accessibilityLabel(String(format: NCLRT("ui.clear.name"), String(describing: name)))
+                .accessibilityLabel(String(format: NCLRT("ui.clear.name"), String(describing: String(describing: name))))
             }
         }
     }

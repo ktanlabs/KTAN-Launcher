@@ -482,7 +482,7 @@ private enum VirtualCursor {
                 let start = Int(entry.offset)
                 let bytes = data.subdata(in: start..<(start + Int(entry.length)))
                 guard let image = icon(bytes, entry) else {
-                    throw CursorError(String(format: NCLRT("ui.unable.to.decode.frame.of"), index + 1))
+                    throw CursorError(String(format: NCLRT("ui.unable.to.decode.frame.of"), String(describing: index + 1)))
                 }
                 frames.append(image)
             }
@@ -918,7 +918,7 @@ private struct VirtualCursorOptions: View {
             Button(NCLRT("ui.cancel.3"), role: .cancel) {}
             Button(NCLRT("ui.delete.1"), role: .destructive) { remove(name) }
         } message: { name in
-            Text(String(format: NCLRT("ui.will.be.removed.from.the"), name))
+            Text(String(format: NCLRT("ui.will.be.removed.from.the"), String(describing: name)))
         }
         .alert(NCLRT("ui.mouse.texture.cannot.be.used"), isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button(NCLRT("ui.ok.1")) { failure = nil }
