@@ -9,7 +9,7 @@ index 6e0bfa9..41786c9 100644
 -        // Horizon PE: the home bar stays visible and both system edges are
 -        // deferred, so a thumb at the bottom (or the top) reaches the game
 -        // before the system's own swipe leaves it.
-+        // NCLR: the home bar auto-hides; both system edges stay deferred, so a
++        // KTAN Launcher: the home bar auto-hides; both system edges stay deferred, so a
 +        // thumb at the bottom (or the top) reaches the game before the
 +        // system's own swipe leaves it.
          #[cfg(target_os = "ios")]
@@ -32,7 +32,7 @@ index 8e9778e..de70e9a 100644
 -        // Horizon PE: the home bar stays visible and both system edges are
 -        // deferred, so a thumb at the bottom (or the top) reaches the game
 -        // before the system's own swipe leaves it.
-+        // NCLR: the home bar auto-hides; both system edges stay deferred, so a
++        // KTAN Launcher: the home bar auto-hides; both system edges stay deferred, so a
 +        // thumb at the bottom (or the top) reaches the game before the
 +        // system's own swipe leaves it.
          #[cfg(target_os = "ios")]
@@ -55,7 +55,7 @@ index 2e9dc1b..466a611 100644
 -        // Horizon PE: the home bar stays visible and both system edges are
 -        // deferred, so a thumb at the bottom (or the top) reaches the game
 -        // before the system's own swipe leaves it.
-+        // NCLR: the home bar auto-hides; both system edges stay deferred, so a
++        // KTAN Launcher: the home bar auto-hides; both system edges stay deferred, so a
 +        // thumb at the bottom (or the top) reaches the game before the
 +        // system's own swipe leaves it.
          #[cfg(target_os = "ios")]

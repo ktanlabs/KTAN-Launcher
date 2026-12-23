@@ -813,7 +813,7 @@ diff --git a/crates/horizon-client-render/src/touch/touchpad.rs b/crates/horizon
                  .contains_key(&(Control::Offhand as usize));
              controls.settings.launcher_trigger_modes = true;
              controls.touchpad = Some(profile);
-+            log::info!("Horizon: touchpad button modes enabled");
++            log::info!("KTAN Launcher: touchpad button modes enabled");
          } else {
              if let Some(home) = home {
                  controls

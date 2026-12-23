@@ -735,7 +735,7 @@ private final class NCLRDownloadTaskStore: ObservableObject {
 
 private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
     static let shared = NCLRBackgroundDownloader()
-    static let sessionIdentifier = "dev.zrxmaxlnx.nclr.resource-downloads"
+    static let sessionIdentifier = "com.ktan.launcher.resource-downloads"
 
     private let lock = NSRecursiveLock()
     private let resourceInstallLock = NSLock()
@@ -764,7 +764,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         configuration.timeoutIntervalForRequest = 60
         configuration.timeoutIntervalForResource = 60 * 60 * 12
         let queue = OperationQueue()
-        queue.name = "dev.zrxmaxlnx.nclr.resource-download-delegate"
+        queue.name = "com.ktan.launcher.resource-download-delegate"
         queue.maxConcurrentOperationCount = 1
         return URLSession(configuration: configuration, delegate: self, delegateQueue: queue)
     }()
@@ -976,7 +976,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
             let data = try JSONEncoder().encode(Array(jobs.values))
             try data.write(to: stateFile, options: .atomic)
         } catch {
-            NSLog("NCLR download task journal write failed: %@", error.localizedDescription)
+            NSLog("KTAN Launcher download task journal write failed: %@", error.localizedDescription)
         }
     }
 
@@ -1147,7 +1147,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
             do {
                 try data.write(to: url, options: .atomic)
                 job.resumeDataPath = url.path
-            } catch { NSLog("NCLR: unable to save download progress") }
+            } catch { NSLog("KTAN Launcher: unable to save download progress") }
         }
         jobs[id] = job
         if job.source == .community && (transient || resumed) {

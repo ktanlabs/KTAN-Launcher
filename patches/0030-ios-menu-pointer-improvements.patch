@@ -538,7 +538,7 @@ diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.
 +                Action::Save(offset) => {
 +                    ios_menu_pointer_store::save(offset);
 +                    log::info!(
-+                        "Horizon: the menu pointer pair was left at {:.3},{:.3}",
++                        "KTAN Launcher: the menu pointer pair was left at {:.3},{:.3}",
 +                        offset[0],
 +                        offset[1]
 +                    );
@@ -589,7 +589,7 @@ new file mode 100644
 +/// Saves the place the pair was left, keeping everything else the file holds.
 +pub fn save(offset: [f32; 2]) {
 +    let Some(home) = home() else {
-+        log::warn!("Horizon: no HORIZON_HOME, so the menu pointer's place is not saved");
++        log::warn!("KTAN Launcher: no HORIZON_HOME, so the menu pointer's place is not saved");
 +        return;
 +    };
 +    save_at(&path_in(&home), offset);
@@ -617,21 +617,21 @@ new file mode 100644
 +        map.insert("y".to_owned(), serde_json::json!(offset[1]));
 +    }
 +    let Ok(text) = serde_json::to_string_pretty(&json) else {
-+        log::warn!("Horizon: the menu pointer's place could not be encoded");
++        log::warn!("KTAN Launcher: the menu pointer's place could not be encoded");
 +        return;
 +    };
 +    // A fixed temporary name is enough: only the game's main thread writes this file.
 +    let temporary = path.with_extension("json.tmp");
 +    if let Err(error) = std::fs::write(&temporary, text) {
 +        log::warn!(
-+            "Horizon: the menu pointer's place was not written ({}): {error}",
++            "KTAN Launcher: the menu pointer's place was not written ({}): {error}",
 +            temporary.display()
 +        );
 +        return;
 +    }
 +    if let Err(error) = std::fs::rename(&temporary, path) {
 +        log::warn!(
-+            "Horizon: the menu pointer's place was not replaced ({}): {error}",
++            "KTAN Launcher: the menu pointer's place was not replaced ({}): {error}",
 +            path.display()
 +        );
 +        let _ = std::fs::remove_file(&temporary);

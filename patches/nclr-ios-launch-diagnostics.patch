@@ -5,7 +5,7 @@ diff --git a/crates/horizon-client/src/entry.rs b/crates/horizon-client/src/entr
      }
      // The log's first line names the build, so a bug report that carries the log says which one it was.
      log::info!("Horizon {}", crash::version());
-+    log::info!("Horizon: startup: entry::start; mods load next");
++    log::info!("KTAN Launcher: startup: entry::start; mods load next");
      // The machine's power state, on its own thread at 1 Hz and never in the frame loop: the
      // window's tick says in the log what changed, and the graphics page says what the OS is
      // reporting about the machine (its energy saver, or a CPU held below full speed;
@@ -13,7 +13,7 @@ diff --git a/crates/horizon-client/src/entry.rs b/crates/horizon-client/src/entr
      game::startup_progress::install(side == "server");
      // Mod loading emits refusals; both client and dedicated logs must exist first.
      let (packages, _loaded_code) = load(&native, &launch);
-+    log::info!("Horizon: startup: mods and wasm inventory loaded");
++    log::info!("KTAN Launcher: startup: mods and wasm inventory loaded");
      if !is_convert {
          crash::install(home.clone(), side);
      }
@@ -21,7 +21,7 @@ diff --git a/crates/horizon-client/src/entry.rs b/crates/horizon-client/src/entr
      horizon_items::items::install_declared_fluids(mod_api::__private::declared_fluid_ids);
      install_client_hooks();
      raise_open_file_limit();
-+    log::info!("Horizon: startup: hooks installed; entering game::run_with");
++    log::info!("KTAN Launcher: startup: hooks installed; entering game::run_with");
      if let Err(error) = game::run_with(options, native, packages) {
          // A bad command line is the caller's mistake, not a crash: no report.
          let missing_mods = game::dedicated::is_missing_mods_refusal(error.as_ref());
@@ -29,7 +29,7 @@ diff --git a/crates/horizon-client/src/entry.rs b/crates/horizon-client/src/entr
              game::exit_code::ERROR
          });
      }
-+    log::info!("Horizon: startup: game loop returned cleanly");
++    log::info!("KTAN Launcher: startup: game loop returned cleanly");
      horizon_hooks::engine::shutdown();
      logging::flush();
      // `/restart`: the world is saved; the supervisor reads this code as "start the game again".
@@ -40,9 +40,9 @@ diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.
      native: horizon_mod_package::runtime::Runtime,
      packages: horizon_mod_package::selection::StartupPackages,
  ) -> Result<()> {
-+    log::info!("Horizon: startup: game::run_with entered");
++    log::info!("KTAN Launcher: startup: game::run_with entered");
      let mut options = Options::read(options)?;
-+    log::info!("Horizon: startup: options read");
++    log::info!("KTAN Launcher: startup: options read");
      options.mods.native = Arc::new(native);
      options.mods.startup_packages = Some(Arc::new(packages));
      // `convert --server` takes the dedicated server's mod side but runs no server: no EULA or
@@ -50,7 +50,7 @@ diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.
      mods::register_meshing(options.execution_role);
      mods::register_particles(options.execution_role);
      mods::freeze_declarations()?;
-+    log::info!("Horizon: startup: mod registrations frozen");
++    log::info!("KTAN Launcher: startup: mod registrations frozen");
      mod_phase.advance(mod_api::__private::ModPhase::Setup)?;
      if let Some(convert) = options.convert.as_ref() {
          return world_convert::run(&vanilla_root, &options, convert);
@@ -58,9 +58,9 @@ diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.
      }
      // Minecraft's constructor opens the narrator; a server has none.
      if options.execution_role.is_client() {
-+        log::info!("Horizon: startup: starting narrator and client setup");
++        log::info!("KTAN Launcher: startup: starting narrator and client setup");
          narrator::start(&early_settings);
-+        log::info!("Horizon: startup: narrator and client setup done");
++        log::info!("KTAN Launcher: startup: narrator and client setup done");
      }
      // Someone is playing: the anonymous ping behind the launcher's "N playing now", and the
      // official server in their list (servers.dat in the game folder, the working directory). Not
@@ -68,7 +68,7 @@ diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.
      horizon_client::hud::decode_cache::set_cache_dir(&cache_dir);
      Behaviours::set_cache_dir(cache_dir);
      if !synchronous_startup(&options) {
-+        log::info!("Horizon: startup: entering the loading screen");
++        log::info!("KTAN Launcher: startup: entering the loading screen");
          return run_loading(options, early_settings, vanilla_root, None, started);
      }
      let mut pack_error = None;
@@ -79,11 +79,11 @@ diff --git a/crates/horizon-client/src/game/runtime/resource_loader.rs b/crates/
      started: Instant,
  ) -> Result<()> {
      let progress = Progress::new();
-+    log::info!("Horizon: startup: run_loading entered");
++    log::info!("KTAN Launcher: startup: run_loading entered");
      // The loading screen's renderer opens beside the loader: its block textures are planned
      // for that GPU's sprite arrays.
      horizon_client::gfx::expect_adapter();
-+    log::info!("Horizon: startup: spawning the resource loader");
++    log::info!("KTAN Launcher: startup: spawning the resource loader");
      let (receiver, loader) = startup_menu::spawn_loader(
          &options,
          &settings,
@@ -91,7 +91,7 @@ diff --git a/crates/horizon-client/src/game/runtime/resource_loader.rs b/crates/
          started,
          &progress,
      )?;
-+    log::info!("Horizon: startup: resource loader spawned; creating the startup menu");
++    log::info!("KTAN Launcher: startup: resource loader spawned; creating the startup menu");
      let menu = startup_menu::StartupMenu::new(&options, pack_error.as_deref())?;
      let loading = Loading {
          window: None,
@@ -101,9 +101,9 @@ diff --git a/crates/horizon-client/src/game/runtime/resource_loader.rs b/crates/
      let mut app = App::Loading(Box::new(loading));
 -    let result = EventLoop::new()?.run_app(&mut app);
 +    let event_loop = EventLoop::new()?;
-+    log::info!("Horizon: startup: event loop created; running the app");
++    log::info!("KTAN Launcher: startup: event loop created; running the app");
 +    let result = event_loop.run_app(&mut app);
-+    log::info!("Horizon: startup: event loop returned");
++    log::info!("KTAN Launcher: startup: event loop returned");
      narrator::stop();
      match &mut app {
          // Ready: splitscreen around P1's game.
@@ -114,7 +114,7 @@ diff --git a/crates/horizon-client/src/game/runtime/loading_screen.rs b/crates/h
          if self.window.is_some() {
              return;
          }
-+        log::info!("Horizon: startup: resumed; creating the window");
++        log::info!("KTAN Launcher: startup: resumed; creating the window");
          // The Window constructor: created fullscreen when options.txt or --fullscreen says so.
          let fullscreen =
              self.settings.fullscreen || self.options.as_ref().is_some_and(|o| o.fullscreen);
@@ -124,7 +124,7 @@ diff --git a/crates/horizon-client/src/game/runtime/loading_screen.rs b/crates/h
          ) {
 -            Ok(w) => Arc::new(w),
 +            Ok(w) => {
-+                log::info!("Horizon: startup: window created");
++                log::info!("KTAN Launcher: startup: window created");
 +                Arc::new(w)
 +            },
              Err(e) => {
@@ -134,7 +134,7 @@ diff --git a/crates/horizon-client/src/game/runtime/loading_screen.rs b/crates/h
              });
          let offscreen = self.options.as_ref().is_some_and(|o| o.offscreen);
          let boot_step = startup::step("renderer.boot");
-+        log::info!("Horizon: startup: building the boot renderer");
++        log::info!("KTAN Launcher: startup: building the boot renderer");
          match loading_renderer(
              window.clone(),
              offscreen,
@@ -144,7 +144,7 @@ diff --git a/crates/horizon-client/src/game/runtime/loading_screen.rs b/crates/h
          ) {
 -            Ok(r) => self.renderer = Some(r),
 +            Ok(r) => {
-+                log::info!("Horizon: startup: boot renderer ready");
++                log::info!("KTAN Launcher: startup: boot renderer ready");
 +                self.renderer = Some(r)
 +            },
              Err(e) => {
@@ -172,7 +172,7 @@ diff --git a/crates/horizon-client/src/game/runtime/loading_screen.rs b/crates/h
 +        // iOS the system heap's `release` empties its free pages, which can
 +        // bring the footprint back below the limit without touching live
 +        // data; log it so a report that ends here says a warning arrived.
-+        log::warn!("Horizon: memory warning; releasing free heap pages");
++        log::warn!("KTAN Launcher: memory warning; releasing free heap pages");
 +        horizon_threads::release_everywhere();
 +    }
  }
@@ -185,7 +185,7 @@ diff --git a/crates/horizon-client/src/game/interface/startup_menu.rs b/crates/h
      let handle = horizon_guest_stack::builder()
          .name("resource-loader".into())
          .spawn(move || {
-+            log::info!("Horizon: startup: resource loader thread started");
++            log::info!("KTAN Launcher: startup: resource loader thread started");
              let mut pack_error = None;
              let root =
                  packs::startup_root(&vanilla_root, &settings.resource_packs, &[], &mod_sources)
@@ -194,7 +194,7 @@ diff --git a/crates/horizon-client/src/game/interface/startup_menu.rs b/crates/h
                  })
                  .map_err(|error| error.to_string());
 +            log::info!(
-+                "Horizon: startup: resource loader thread done (ok={})",
++                "KTAN Launcher: startup: resource loader thread done (ok={})",
 +                result.is_ok()
 +            );
              let _ = sender.send(LoaderMsg::Done(result));

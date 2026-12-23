@@ -8,15 +8,15 @@ index f644b7b..3ed3d33 100644
                  )
 -                .map_err(|error| error.to_string())?;
 +                .map_err(|error| {
-+                    log::error!("Horizon: world rest failed: {error}");
++                    log::error!("KTAN Launcher: world rest failed: {error}");
 +                    error.to_string()
 +                })?;
-+                log::info!("Horizon: rest loader publishing");
++                log::info!("KTAN Launcher: rest loader publishing");
                  resources
                      .rest
                      .set(rest)
                      .map_err(|_| "world resources already loaded".to_owned())?;
-+                log::info!("Horizon: rest loader published");
++                log::info!("KTAN Launcher: rest loader published");
                  progress.set(9);
                  log::info!(
                      "Horizon: rest-ready after {} ms",

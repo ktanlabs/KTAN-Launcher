@@ -10,9 +10,9 @@ TARGET_DIR="${CARGO_TARGET_DIR:-$HORIZON_DIR/target}"
 PROFILE="${PROFILE:-release}"
 MAIN_SOURCE="$ROOT/ios/main_l1.m"
 BUILD_NUMBER="${BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}"
-IPA_NAME="${IPA_NAME:-NCLR-unsigned.ipa}"
+IPA_NAME="${IPA_NAME:-KTAN-Launcher-unsigned.ipa}"
 DIST_DIR="${DIST_DIR:-$ROOT/dist}"
-BUILD_DIR="${BUILD_DIR:-$ROOT/build-nclr}"
+BUILD_DIR="${BUILD_DIR:-$ROOT/build-ktan}"
 
 source "$ROOT/scripts/ios-swift-support.sh"
 nclr_configure_ios_toolchain
@@ -35,7 +35,7 @@ MAIN_SOURCE="$MAIN_SOURCE" \
 INFO_PLIST="$ROOT/ios/Info-launcher.plist" \
 RESOURCE_DIR="" \
 SHIP_BUNDLE="" \
-APP_NAME=NCLR \
+APP_NAME=KTANLauncher \
 IPA_NAME="$IPA_NAME" \
 BUILD_NUMBER="$BUILD_NUMBER" \
 BUILD_DIR="$BUILD_DIR" \
@@ -96,6 +96,20 @@ sources = [
     root / "patches/nclr-legacy-waterlogging.patch",
     root / "patches/nclr-menu-pointer.patch",
     root / "patches/nclr-chat-keyboard.patch",
+    root / "patches/nclr-chat-safe-area.patch",
+    root / "patches/nclr-remote-mesh.patch",
+    root / "patches/nclr-engine-performance.patch",
+    root / "patches/nclr-resolution-recovery.patch",
+    root / "patches/nclr-mob-break-and-placement.patch",
+    root / "patches/nclr-entity-skins.patch",
+    root / "patches/nclr-ysm-animation.patch",
+    root / "patches/nclr-ysm-effects.patch",
+    root / "patches/nclr-ysm-language.patch",
+    root / "patches/nclr-open-models.patch",
+    root / "patches/nclr-model-picker.patch",
+    root / "patches/nclr-model-preview.patch",
+    root / "patches/nclr-ios-active-pacing.patch",
+    root / "patches/nclr-frame-delivery.patch",
     root / "patches/nclr-mobile-guest-stack.patch",
     root / "patches/nclr-switcher-cycle.patch",
     root / "patches/nclr-wasm-call-budget.patch",
@@ -104,12 +118,15 @@ sources = [
     root / "patches/nclr-keybinds-touch-preview.patch",
     root / "patches/nclr-animated-cursor.patch",
     root / "patches/nclr-keybinds-preview-render.patch",
+    root / "patches/nclr-touch-coordinates.patch",
+    root / "patches/nclr-joystick-safe-zone.patch",
     root / "patches/nclr-terrain-visibility.patch",
     root / "patches/nclr-terrain-guards.patch",
     root / "patches/nclr-framegen-performance.patch",
     root / "patches/nclr-ios-graphics-preferences.patch",
-    root / "patches/nclr-ios-render-resume.patch",
+    root / "patches/nclr-ios-render-resume.patch", root / "patches/nclr-launcher-return.patch",
     root / "patches/nclr-game-loading.patch", root / "patches/nclr-menu-progress.patch",
+    root / "patches/nclr-world-compat.patch",
     root / "patches/nclr-advancement-toasts.patch",
     root / "patches/nclr-clicked-commands.patch",
     root / "patches/nclr-book-prompt.patch",

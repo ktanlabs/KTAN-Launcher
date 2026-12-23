@@ -107,6 +107,20 @@ COMPAT_PATCH="$ROOT/patches/nclr-legacy-waterlogging.patch"
 compat_applied=false
 POINTER_PATCH="$ROOT/patches/nclr-menu-pointer.patch"
 CHAT_PATCH="$ROOT/patches/nclr-chat-keyboard.patch"
+DELIVERY_PATCH="$ROOT/patches/nclr-frame-delivery.patch"
+ACTIVE_PACING_PATCH="$ROOT/patches/nclr-ios-active-pacing.patch"
+MODEL_PREVIEW_PATCH="$ROOT/patches/nclr-model-preview.patch"
+MODEL_PICKER_PATCH="$ROOT/patches/nclr-model-picker.patch"
+OPEN_MODELS_PATCH="$ROOT/patches/nclr-open-models.patch"
+YSM_LANGUAGE_PATCH="$ROOT/patches/nclr-ysm-language.patch"
+YSM_EFFECTS_PATCH="$ROOT/patches/nclr-ysm-effects.patch"
+YSM_PATCH="$ROOT/patches/nclr-ysm-animation.patch"
+ENTITY_SKINS_PATCH="$ROOT/patches/nclr-entity-skins.patch"
+MOD_ACTIONS_PATCH="$ROOT/patches/nclr-mob-break-and-placement.patch"
+PERFORMANCE_PATCH="$ROOT/patches/nclr-engine-performance.patch"
+RESOLUTION_RECOVERY_PATCH="$ROOT/patches/nclr-resolution-recovery.patch"
+REMOTE_MESH_PATCH="$ROOT/patches/nclr-remote-mesh.patch"
+CHAT_SAFE_PATCH="$ROOT/patches/nclr-chat-safe-area.patch"
 STACK_PATCH="$ROOT/patches/nclr-mobile-guest-stack.patch"
 SWITCHER_PATCH="$ROOT/patches/nclr-switcher-cycle.patch"
 BUDGET_PATCH="$ROOT/patches/nclr-wasm-call-budget.patch"
@@ -115,6 +129,8 @@ CURSOR_PATCH="$ROOT/patches/nclr-virtual-cursor.patch"
 DIRECT_CURSOR_PATCH="$ROOT/patches/nclr-direct-touch-cursor.patch"
 KEYBINDS_PREVIEW_PATCH="$ROOT/patches/nclr-keybinds-touch-preview.patch"
 ANIMATED_CURSOR_PATCH="$ROOT/patches/nclr-animated-cursor.patch"
+TOUCH_COORDS_PATCH="$ROOT/patches/nclr-touch-coordinates.patch"
+JOYSTICK_ZONE_PATCH="$ROOT/patches/nclr-joystick-safe-zone.patch"
 PREVIEW_RENDER_PATCH="$ROOT/patches/nclr-keybinds-preview-render.patch"
 VISIBILITY_PATCH="$ROOT/patches/nclr-terrain-visibility.patch"
 TERRAIN_GUARDS_PATCH="$ROOT/patches/nclr-terrain-guards.patch"
@@ -128,17 +144,135 @@ TOAST_PATCH="$ROOT/patches/nclr-advancement-toasts.patch"
 COMMAND_PATCH="$ROOT/patches/nclr-clicked-commands.patch"
 BOOK_PROMPT_PATCH="$ROOT/patches/nclr-book-prompt.patch"
 MENU_PROGRESS_PATCH="$ROOT/patches/nclr-menu-progress.patch"
+WORLD_COMPAT_PATCH="$ROOT/patches/nclr-world-compat.patch"
+RETURN_PATCH="$ROOT/patches/nclr-launcher-return.patch"
+# The animation module extends the skin registry added by ENTITY_SKINS_PATCH.
+ysm_applied=false
+effects_applied=false
+language_applied=false
+models_applied=false
+picker_applied=false
+preview_applied=false
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$MODEL_PREVIEW_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENTITY_SKINS_PATCH" "$YSM_PATCH" "$YSM_EFFECTS_PATCH" "$YSM_LANGUAGE_PATCH" "$OPEN_MODELS_PATCH" "$MODEL_PICKER_PATCH" "$MODEL_PREVIEW_PATCH"
+    ysm_applied=true
+    effects_applied=true
+    language_applied=true
+    models_applied=true
+    picker_applied=true
+    preview_applied=true
+elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$MODEL_PICKER_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENTITY_SKINS_PATCH" "$YSM_PATCH" "$YSM_EFFECTS_PATCH" "$YSM_LANGUAGE_PATCH" "$OPEN_MODELS_PATCH" "$MODEL_PICKER_PATCH"
+    ysm_applied=true
+    effects_applied=true
+    language_applied=true
+    models_applied=true
+    picker_applied=true
+elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$OPEN_MODELS_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENTITY_SKINS_PATCH" "$YSM_PATCH" "$YSM_EFFECTS_PATCH" "$YSM_LANGUAGE_PATCH" "$OPEN_MODELS_PATCH"
+    ysm_applied=true
+    effects_applied=true
+    language_applied=true
+    models_applied=true
+elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$YSM_LANGUAGE_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENTITY_SKINS_PATCH" "$YSM_PATCH" "$YSM_EFFECTS_PATCH" "$YSM_LANGUAGE_PATCH"
+    ysm_applied=true
+    effects_applied=true
+    language_applied=true
+elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$YSM_EFFECTS_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENTITY_SKINS_PATCH" "$YSM_PATCH" "$YSM_EFFECTS_PATCH"
+    ysm_applied=true
+    effects_applied=true
+elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$YSM_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENTITY_SKINS_PATCH" "$YSM_PATCH"
+    ysm_applied=true
+fi
+
+# The performance overlay edits terrain guards and remote mesh context.
+performance_applied=false
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$PERFORMANCE_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$TERRAIN_GUARDS_PATCH" "$REMOTE_MESH_PATCH" "$PERFORMANCE_PATCH"
+    performance_applied=true
+fi
+
+# The combined API patch extends the passenger wire contract.
+actions_applied=false
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$MOD_ACTIONS_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$PASSENGER_API_PATCH" "$MOD_ACTIONS_PATCH"
+    actions_applied=true
+fi
+
+# RETURN_PATCH extends the resume guard. Verify the pair in reverse order
+# in scratch so repeated preparations also recognize the original overlay.
+return_applied=false
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$RETURN_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$IOS_RENDER_RESUME_PATCH" "$RETURN_PATCH"
+    return_applied=true
+fi
+
+# Delivery updates the present thread and the iOS cap calculation.
+delivery_applied=false
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$DELIVERY_PATCH" 2>/dev/null; then
+    delivery_applied=true
+fi
 
 # Existing builds may already have any of the independent overlays below.
 # Include them in the scratch reverse check: the preview and passenger
 # overlays change files also touched by earlier patches in the series.
 check_current_overlays() {
     local overlay
-    for overlay in "$PREVIEW_RENDER_PATCH" "$VISIBILITY_PATCH" "$TERRAIN_GUARDS_PATCH" "$PASSENGER_API_PATCH" "$FRAMEGEN_PATCH" "$GRAPHICS_PREFS_PATCH" "$IOS_RENDER_RESUME_PATCH" "$GAME_LOADING_PATCH" "$BRANDING_PATCH" "$TOAST_PATCH" "$COMMAND_PATCH" "$BOOK_PROMPT_PATCH" "$MENU_PROGRESS_PATCH"; do
-        if apply_horizon_patch --reverse --check "$overlay" 2>/dev/null; then
+    for overlay in "$PREVIEW_RENDER_PATCH" "$VISIBILITY_PATCH" "$TERRAIN_GUARDS_PATCH" "$PASSENGER_API_PATCH" "$FRAMEGEN_PATCH" "$GRAPHICS_PREFS_PATCH" "$IOS_RENDER_RESUME_PATCH" "$GAME_LOADING_PATCH" "$BRANDING_PATCH" "$TOAST_PATCH" "$COMMAND_PATCH" "$BOOK_PROMPT_PATCH" "$MENU_PROGRESS_PATCH" "$WORLD_COMPAT_PATCH" "$CHAT_SAFE_PATCH" "$REMOTE_MESH_PATCH" "$ENTITY_SKINS_PATCH"; do
+        if { [ "$performance_applied" = true ] && { [ "$overlay" = "$TERRAIN_GUARDS_PATCH" ] || [ "$overlay" = "$REMOTE_MESH_PATCH" ]; }; } ||
+           { [ "$overlay" = "$IOS_RENDER_RESUME_PATCH" ] && [ "$return_applied" = true ]; } ||
+           { [ "$overlay" = "$PASSENGER_API_PATCH" ] && [ "$actions_applied" = true ]; } ||
+           { [ "$overlay" = "$ENTITY_SKINS_PATCH" ] && [ "$ysm_applied" = true ]; } ||
+           { [ "$delivery_applied" = true ] && [ "$overlay" = "$FRAMEGEN_PATCH" ]; } ||
+           apply_horizon_patch --reverse --check "$overlay" 2>/dev/null; then
             set -- "$@" "$overlay"
         fi
     done
+    if [ "$performance_applied" = true ]; then
+        set -- "$@" "$PERFORMANCE_PATCH"
+    fi
+    if apply_horizon_patch --reverse --check "$RESOLUTION_RECOVERY_PATCH" 2>/dev/null; then
+        set -- "$@" "$RESOLUTION_RECOVERY_PATCH"
+    fi
+    if [ "$return_applied" = true ]; then
+        set -- "$@" "$RETURN_PATCH"
+    fi
+    if [ "$actions_applied" = true ]; then
+        set -- "$@" "$MOD_ACTIONS_PATCH"
+    fi
+    if [ "$ysm_applied" = true ]; then
+        set -- "$@" "$YSM_PATCH"
+    fi
+    if [ "$effects_applied" = true ]; then
+        set -- "$@" "$YSM_EFFECTS_PATCH"
+    fi
+    if [ "$language_applied" = true ]; then
+        set -- "$@" "$YSM_LANGUAGE_PATCH"
+    fi
+    if [ "$models_applied" = true ]; then
+        set -- "$@" "$OPEN_MODELS_PATCH"
+    fi
+    if [ "$picker_applied" = true ]; then
+        set -- "$@" "$MODEL_PICKER_PATCH"
+    fi
+    if [ "$preview_applied" = true ]; then
+        set -- "$@" "$MODEL_PREVIEW_PATCH"
+    fi
+    if apply_horizon_patch --reverse --check "$TOUCH_COORDS_PATCH" 2>/dev/null; then
+        set -- "$@" "$TOUCH_COORDS_PATCH"
+    fi
+    if apply_horizon_patch --reverse --check "$JOYSTICK_ZONE_PATCH" 2>/dev/null; then
+        set -- "$@" "$JOYSTICK_ZONE_PATCH"
+    fi
+    if [ "$delivery_applied" = true ] || apply_horizon_patch --reverse --check "$ACTIVE_PACING_PATCH" 2>/dev/null; then
+        set -- "$@" "$ACTIVE_PACING_PATCH"
+    fi
+    if [ "$delivery_applied" = true ]; then
+        set -- "$@" "$DELIVERY_PATCH"
+    fi
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$@"
 }
 
@@ -376,16 +510,16 @@ if ! apply_horizon_patch --reverse --check "$VISIBILITY_PATCH" 2>/dev/null; then
     apply_horizon_patch "$VISIBILITY_PATCH"
 fi
 
-if ! apply_horizon_patch --reverse --check "$TERRAIN_GUARDS_PATCH" 2>/dev/null; then
+if [ "$performance_applied" = false ] && ! apply_horizon_patch --reverse --check "$TERRAIN_GUARDS_PATCH" 2>/dev/null; then
     apply_horizon_patch "$TERRAIN_GUARDS_PATCH"
 fi
 
 # Mod API: a mob may ride a player, with a mod-chosen seat offset for carrying.
-if ! apply_horizon_patch --reverse --check "$PASSENGER_API_PATCH" 2>/dev/null; then
+if [ "$actions_applied" = false ] && ! apply_horizon_patch --reverse --check "$PASSENGER_API_PATCH" 2>/dev/null; then
     apply_horizon_patch "$PASSENGER_API_PATCH"
 fi
 
-if ! apply_horizon_patch --reverse --check "$FRAMEGEN_PATCH" 2>/dev/null; then
+if [ "$delivery_applied" = false ] && ! apply_horizon_patch --reverse --check "$FRAMEGEN_PATCH" 2>/dev/null; then
     apply_horizon_patch "$FRAMEGEN_PATCH"
 fi
 
@@ -393,7 +527,7 @@ if ! apply_horizon_patch --reverse --check "$GRAPHICS_PREFS_PATCH" 2>/dev/null; 
     apply_horizon_patch "$GRAPHICS_PREFS_PATCH"
 fi
 
-if ! apply_horizon_patch --reverse --check "$IOS_RENDER_RESUME_PATCH" 2>/dev/null; then
+if [ "$return_applied" = false ] && ! apply_horizon_patch --reverse --check "$IOS_RENDER_RESUME_PATCH" 2>/dev/null; then
     apply_horizon_patch "$IOS_RENDER_RESUME_PATCH"
 fi
 
@@ -415,6 +549,61 @@ if ! apply_horizon_patch --reverse --check "$BOOK_PROMPT_PATCH" 2>/dev/null; the
 fi
 if ! apply_horizon_patch --reverse --check "$MENU_PROGRESS_PATCH" 2>/dev/null; then
     apply_horizon_patch "$MENU_PROGRESS_PATCH"
+fi
+if ! apply_horizon_patch --reverse --check "$WORLD_COMPAT_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$WORLD_COMPAT_PATCH"
+fi
+if ! apply_horizon_patch --reverse --check "$CHAT_SAFE_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$CHAT_SAFE_PATCH"
+fi
+if [ "$performance_applied" = false ] && ! apply_horizon_patch --reverse --check "$REMOTE_MESH_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$REMOTE_MESH_PATCH"
+fi
+if [ "$return_applied" = false ]; then
+    apply_horizon_patch "$RETURN_PATCH"
+fi
+if [ "$actions_applied" = false ]; then
+    apply_horizon_patch "$MOD_ACTIONS_PATCH"
+fi
+if [ "$ysm_applied" = false ]; then
+    if ! apply_horizon_patch --reverse --check "$ENTITY_SKINS_PATCH" 2>/dev/null; then
+        apply_horizon_patch "$ENTITY_SKINS_PATCH"
+    fi
+    apply_horizon_patch "$YSM_PATCH"
+fi
+
+if [ "$performance_applied" = false ]; then
+    apply_horizon_patch "$PERFORMANCE_PATCH"
+fi
+if ! apply_horizon_patch --reverse --check "$RESOLUTION_RECOVERY_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$RESOLUTION_RECOVERY_PATCH"
+fi
+if ! apply_horizon_patch --reverse --check "$TOUCH_COORDS_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$TOUCH_COORDS_PATCH"
+fi
+if ! apply_horizon_patch --reverse --check "$JOYSTICK_ZONE_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$JOYSTICK_ZONE_PATCH"
+fi
+if [ "$effects_applied" = false ]; then
+    apply_horizon_patch "$YSM_EFFECTS_PATCH"
+fi
+if [ "$language_applied" = false ]; then
+    apply_horizon_patch "$YSM_LANGUAGE_PATCH"
+fi
+if [ "$models_applied" = false ]; then
+    apply_horizon_patch "$OPEN_MODELS_PATCH"
+fi
+if [ "$picker_applied" = false ]; then
+    apply_horizon_patch "$MODEL_PICKER_PATCH"
+fi
+if [ "$preview_applied" = false ]; then
+    apply_horizon_patch "$MODEL_PREVIEW_PATCH"
+fi
+if [ "$delivery_applied" = false ] && ! apply_horizon_patch --reverse --check "$ACTIVE_PACING_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$ACTIVE_PACING_PATCH"
+fi
+if [ "$delivery_applied" = false ]; then
+    apply_horizon_patch "$DELIVERY_PATCH"
 fi
 python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 

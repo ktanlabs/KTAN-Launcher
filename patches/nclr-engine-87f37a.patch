@@ -18329,11 +18329,11 @@ index 51cb423412b521275d30cd9670148c6308839e6a..a3f1a836d5a42390a169335c76780ae1
 +        if let Some(path) = std::env::var_os("NCLR_MENU_CURSOR_PNG") {
 +            match crate::touch::touchpad::uploaded_png(std::path::Path::new(&path), 256 * 256) {
 +                Some((w, h, rgba)) => {
-+                    eprintln!("Horizon: menu cursor png {w}x{h} from {}", path.to_string_lossy());
++                    eprintln!("KTAN Launcher: menu cursor png {w}x{h} from {}", path.to_string_lossy());
 +                    images.push(("nclr/menu_cursor".to_owned(), w, h, rgba));
 +                }
 +                None => eprintln!(
-+                    "Horizon: menu cursor png not uploaded: {}",
++                    "KTAN Launcher: menu cursor png not uploaded: {}",
 +                    path.to_string_lossy()
 +                ),
 +            }
@@ -18369,7 +18369,7 @@ index 51cb423412b521275d30cd9670148c6308839e6a..a3f1a836d5a42390a169335c76780ae1
 +        LOGGED.call_once(|| {
 +            let sprite = atlas.sprites.get("nclr/menu_cursor").map(|r| (r.w, r.h));
 +            eprintln!(
-+                "Horizon: menu cursor sprite={:?} points={:?} ppp={pixels_per_point}",
++                "KTAN Launcher: menu cursor sprite={:?} points={:?} ppp={pixels_per_point}",
 +                sprite,
 +                std::env::var("NCLR_MENU_CURSOR_SIZE_POINTS").ok(),
 +            );
@@ -25327,7 +25327,7 @@ index 0000000000000000000000000000000000000000..96ec22e9f133f9b9d0842419529253e7
 +                }
 +            }
 +            controls.touchpad = Some(profile);
-+            log::info!("Horizon: touchpad button modes enabled");
++            log::info!("KTAN Launcher: touchpad button modes enabled");
 +        } else {
 +            if let Some(home) = home {
 +                controls
@@ -27987,7 +27987,7 @@ index 6d636d17650beeebfff2d11cd406c9abe2319783..e4cbfb0a2ac5744bfc6f5cfc2eeb08d7
 +                Action::Save(offset) => {
 +                    ios_menu_pointer_store::save(offset);
 +                    log::info!(
-+                        "Horizon: the menu pointer pair was left at {:.3},{:.3}",
++                        "KTAN Launcher: the menu pointer pair was left at {:.3},{:.3}",
 +                        offset[0],
 +                        offset[1]
 +                    );
@@ -30555,7 +30555,7 @@ index 6b30afe09522c6e4031e0a2a0c6645d349055bf3..a94e288d8e49b7cf61e75b8f35cda2c8
 +        // A plain left click must be PICKUP. Record both modifier words and the
 +        // keys backing them so a stuck Shift can be traced to its source.
 +        log::info!(
-+            "Horizon: inventory press right={right} slot={slot:?} outside={outside} \
++            "KTAN Launcher: inventory press right={right} slot={slot:?} outside={outside} \
 +             shift={shift} input={input:?} modifiers={:?} touchpad_modifiers={:?} \
 +             physical_shift={} touchpad_shift={} carried={}",
 +            self.modifiers,
@@ -31246,7 +31246,7 @@ index 97c8708f60373ab25aab12859449da08df2d6f6d..9126334e9d3b8ef9517b0a2c9b007bc2
 +            && crate::entry::ios_touches_idle()
 +        {
 +            self.ios_direct_touches.clear();
-+            log::info!("Horizon: cleared stale iOS touch ownership for controller");
++            log::info!("KTAN Launcher: cleared stale iOS touch ownership for controller");
 +        }
 +        let available = self.focused
 +            && self.ios_direct_touches.is_empty()
@@ -31349,7 +31349,7 @@ index 97c8708f60373ab25aab12859449da08df2d6f6d..9126334e9d3b8ef9517b0a2c9b007bc2
 +            if !self.keys.held_by(&jump, Source::TouchJump) {
 +                self.pad.touch_jump_pressed_at = Some(self.ticks);
 +                if let Err(error) = self.mapped_key(jump, true, false, jump, Source::TouchJump) {
-+                    log::warn!("Horizon: touch jump: {error}");
++                    log::warn!("KTAN Launcher: touch jump: {error}");
 +                }
 +            }
 +        } else if !playing || self.pause || self.pad.touch_jump_pressed_at != Some(self.ticks) {
@@ -31363,7 +31363,7 @@ index 97c8708f60373ab25aab12859449da08df2d6f6d..9126334e9d3b8ef9517b0a2c9b007bc2
 +            if self.keys.press(sprint, Source::TouchSprint) {
 +                self.pad.touch_sprint_pressed_at = Some(self.ticks);
 +                if let Err(error) = self.key_pressed(sprint, sprint) {
-+                    log::warn!("Horizon: touch sprint: {error}");
++                    log::warn!("KTAN Launcher: touch sprint: {error}");
 +                }
 +            }
 +        } else if !playing || self.pause || self.pad.touch_sprint_pressed_at != Some(self.ticks) {
@@ -31379,7 +31379,7 @@ index 97c8708f60373ab25aab12859449da08df2d6f6d..9126334e9d3b8ef9517b0a2c9b007bc2
 +                    self.toggles.0[SNEAK].click();
 +                }
 +                if let Err(error) = self.key_pressed(key, key) {
-+                    log::warn!("Horizon: touch sneak: {error}");
++                    log::warn!("KTAN Launcher: touch sneak: {error}");
 +                }
 +            }
 +        } else if !playing || self.pause || self.pad.touch_sneak_pressed_at != Some(self.ticks) {
@@ -31896,7 +31896,7 @@ index 10760de1e06e753537449021ac934f76c2ff532c..48b55bc390e94879aa2c09b944c94162
 +        // engine log; the inventory press logs the words each click reads.
 +        if self.modifiers.shift_key() || state.shift_key() {
 +            log::info!(
-+                "Horizon: Shift modifier {} -> {} (modifiers={state:?})",
++                "KTAN Launcher: Shift modifier {} -> {} (modifiers={state:?})",
 +                self.modifiers.shift_key(),
 +                state.shift_key(),
 +            );
@@ -32204,7 +32204,7 @@ index 5a324f152a8660cfa4dc78652a7ca3c98bfd0ba4..934ea83bc77994e69eab795773976691
 +            self.pad.inject_state(Default::default());
 +            self.reset_touchpad_context(event_loop, None);
 +        }
-+        log::info!("Horizon: iOS touch keyboard/mouse mode active={active}");
++        log::info!("KTAN Launcher: iOS touch keyboard/mouse mode active={active}");
 +    }
 +
 +    /// Horizon PE, iOS: a window event that only a real device makes says the
@@ -32285,7 +32285,7 @@ index 5a324f152a8660cfa4dc78652a7ca3c98bfd0ba4..934ea83bc77994e69eab795773976691
 +                    && owner != touch.id as u64
 +                    && !self.ios_direct_touches.contains(&owner)
 +                {
-+                    log::info!("Horizon: iOS dropped a stale menu-mouse owner {owner}");
++                    log::info!("KTAN Launcher: iOS dropped a stale menu-mouse owner {owner}");
 +                    self.menu_mouse_touch = None;
 +                }
 +                crate::entry::note_ios_touch_input();
@@ -34709,7 +34709,7 @@ index 65c5fff5382041aaf3c4ed61287dca419d44472f..eecb6ae2acaf672a358f8a889226a7a2
 +            };
 +            if let Err(issue) = declared.validate() {
 +                log::warn!(
-+                    "Horizon: dimension `{id}` refused: {} ({})",
++                    "KTAN Launcher: dimension `{id}` refused: {} ({})",
 +                    issue.message,
 +                    issue.code
 +                );
@@ -38575,7 +38575,7 @@ index bcb318f9fead5179a91794e385874ffb9a1ff788..2e9ff30dccddb800ffecd9cbe22b443a
 +    fn remote_food_rules(&mut self, data: &[u8]) {
 +        let rules = match food_rules_sync::decode(data) {
 +            Ok(rules) => rules,
-+            Err(e) => return log::debug!("Horizon: a bad food rules sync: {e}"),
++            Err(e) => return log::debug!("KTAN Launcher: a bad food rules sync: {e}"),
 +        };
 +        if let Some(r) = self.remote.as_mut() {
 +            r.food_rules = rules;
@@ -39273,7 +39273,7 @@ index 37af01257cc43250e948e85c94416ee353fe9881..3f2c576e7660adaeeea328033f4bac54
 +                    .map(|(name, ms)| format!("{}={ms:.1}", name.replace(' ', "_")))
 +                    .collect::<Vec<_>>()
 +                    .join(" ");
-+                log::info!("Horizon: shader pack pass times (ms): {line}");
++                log::info!("KTAN Launcher: shader pack pass times (ms): {line}");
 +            }
 +        }
 +    }
@@ -39351,7 +39351,7 @@ index e18e968c94685972c35c9fac7f780be0d21ab79c..502fb55978ce0d35837966d11f355075
          self.fullscreen = horizon_client::window::FullscreenState::new(fullscreen);
          let attributes =
              horizon_client::window::with_icon(Window::default_attributes().with_title("Horizon"));
-+        // NCLR: the home bar auto-hides; both system edges stay deferred, so a
++        // KTAN Launcher: the home bar auto-hides; both system edges stay deferred, so a
 +        // thumb at the bottom (or the top) reaches the game before the
 +        // system's own swipe leaves it.
 +        #[cfg(target_os = "ios")]
@@ -39374,7 +39374,7 @@ index e18e968c94685972c35c9fac7f780be0d21ab79c..502fb55978ce0d35837966d11f355075
 +        if beat % 120 == 0 {
 +            let rest_ready = self.rest_ready();
 +            log::info!(
-+                "Horizon: iOS loading {beat} title_drawn={} loaded={} rest_ready={rest_ready}",
++                "KTAN Launcher: iOS loading {beat} title_drawn={} loaded={} rest_ready={rest_ready}",
 +                self.title_drawn,
 +                self.loaded.is_some(),
 +            );
@@ -39522,7 +39522,7 @@ index e18e968c94685972c35c9fac7f780be0d21ab79c..502fb55978ce0d35837966d11f355075
 +                    | winit::event::TouchPhase::Cancelled
 +            ) {
 +                log::info!(
-+                    "Horizon: iOS touch {:?} id {} at {:.1},{:.1}",
++                    "KTAN Launcher: iOS touch {:?} id {} at {:.1},{:.1}",
 +                    touch.phase,
 +                    touch.id,
 +                    touch.location.x,
@@ -39897,7 +39897,7 @@ index dfb8aa90aee1428e9abcf0c501ad0e4878d70679..e1c3f01f064145514e57889801af8b8b
          let attributes =
              horizon_client::window::with_icon(Window::default_attributes().with_title("Horizon"))
                  .with_inner_size(winit::dpi::LogicalSize::new(1040.0, 700.0));
-+        // NCLR: the home bar auto-hides; both system edges stay deferred, so a
++        // KTAN Launcher: the home bar auto-hides; both system edges stay deferred, so a
 +        // thumb at the bottom (or the top) reaches the game before the
 +        // system's own swipe leaves it.
 +        #[cfg(target_os = "ios")]
@@ -40539,7 +40539,7 @@ index aabcdfa34545dd1cf79a5a2407c9112aa27767ce..de248182ff956a3b3610dda8aae1d76c
 +            resolved.data_changes().clone(),
 +        );
 +        log::info!(
-+            "Horizon: content worldgen packs: settings={} biomes={} features={}",
++            "KTAN Launcher: content worldgen packs: settings={} biomes={} features={}",
 +            content.list_kinds(&["worldgen/noise_settings"]).len(),
 +            content.list_kinds(&["worldgen/biome"]).len(),
 +            content.list_kinds(&["worldgen/configured_feature", "worldgen/feature"]).len(),
@@ -40581,15 +40581,15 @@ index aabcdfa34545dd1cf79a5a2407c9112aa27767ce..de248182ff956a3b3610dda8aae1d76c
                  )
 -                .map_err(|error| error.to_string())?;
 +                .map_err(|error| {
-+                    log::error!("Horizon: world rest failed: {error}");
++                    log::error!("KTAN Launcher: world rest failed: {error}");
 +                    error.to_string()
 +                })?;
-+                log::info!("Horizon: rest loader publishing");
++                log::info!("KTAN Launcher: rest loader publishing");
                  resources
                      .rest
                      .set(rest)
                      .map_err(|_| "world resources already loaded".to_owned())?;
-+                log::info!("Horizon: rest loader published");
++                log::info!("KTAN Launcher: rest loader published");
                  progress.set(9);
                  log::info!(
                      "Horizon: rest-ready after {} ms",
@@ -40657,7 +40657,7 @@ index e72cf4259964ccaf518fa1b9c5bf2b9b16b1a77e..a8aec5b4270fd762cc6fdf2f9f3f90b7
 +            }
 +            let waited = started.elapsed().as_secs();
 +            if waited >= next_log {
-+                log::warn!("Horizon: waiting for world resources ({waited}s)");
++                log::warn!("KTAN Launcher: waiting for world resources ({waited}s)");
 +                next_log = waited + 2;
 +            }
 +            if std::time::Instant::now() >= deadline {
@@ -40834,7 +40834,7 @@ index d44d2bcf0b91308fa63f122ff955b91b9add633d..8fddffb56962e69c25773038477da4e5
          self.fullscreen = horizon_client::window::FullscreenState::new(fullscreen);
          let attributes =
              horizon_client::window::with_icon(Window::default_attributes().with_title("Horizon"));
-+        // NCLR: the home bar auto-hides; both system edges stay deferred, so a
++        // KTAN Launcher: the home bar auto-hides; both system edges stay deferred, so a
 +        // thumb at the bottom (or the top) reaches the game before the
 +        // system's own swipe leaves it.
 +        #[cfg(target_os = "ios")]
@@ -41587,7 +41587,7 @@ index 7561959b561300f8a7a8aa823612f4c1084b03f3..b4ff9e5e269134c5b755fc89b4f5f5e1
          .filter_map(|(id, json)| Some((id.to_owned(), serde_json::from_str(json).ok()?)))
          .collect();
 +    log::info!(
-+        "Horizon: packed biomes: enabled packs {:?}, entries {}, parsed {}",
++        "KTAN Launcher: packed biomes: enabled packs {:?}, entries {}, parsed {}",
 +        enabled.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(),
 +        overrides.entries("biomes").count(),
 +        packed.len(),
@@ -41598,7 +41598,7 @@ index 7561959b561300f8a7a8aa823612f4c1084b03f3..b4ff9e5e269134c5b755fc89b4f5f5e1
 -    Arc::new(base.with_packs(packed.iter().map(|(i, v)| (i.as_str(), v))))
 +    let table = Arc::new(base.with_packs(packed.iter().map(|(i, v)| (i.as_str(), v))));
 +    log::info!(
-+        "Horizon: world biome table: base {}, packed {}",
++        "KTAN Launcher: world biome table: base {}, packed {}",
 +        base.list.len(),
 +        table.list.len()
 +    );
@@ -42410,7 +42410,7 @@ index 0000000000000000000000000000000000000000..ad14f14426d0ef72086c2da166d73909
 +/// Saves the place the pair was left, keeping everything else the file holds.
 +pub fn save(offset: [f32; 2]) {
 +    let Some(home) = home() else {
-+        log::warn!("Horizon: no HORIZON_HOME, so the menu pointer's place is not saved");
++        log::warn!("KTAN Launcher: no HORIZON_HOME, so the menu pointer's place is not saved");
 +        return;
 +    };
 +    save_at(&path_in(&home), offset);
@@ -42438,21 +42438,21 @@ index 0000000000000000000000000000000000000000..ad14f14426d0ef72086c2da166d73909
 +        map.insert("y".to_owned(), serde_json::json!(offset[1]));
 +    }
 +    let Ok(text) = serde_json::to_string_pretty(&json) else {
-+        log::warn!("Horizon: the menu pointer's place could not be encoded");
++        log::warn!("KTAN Launcher: the menu pointer's place could not be encoded");
 +        return;
 +    };
 +    // A fixed temporary name is enough: only the game's main thread writes this file.
 +    let temporary = path.with_extension("json.tmp");
 +    if let Err(error) = std::fs::write(&temporary, text) {
 +        log::warn!(
-+            "Horizon: the menu pointer's place was not written ({}): {error}",
++            "KTAN Launcher: the menu pointer's place was not written ({}): {error}",
 +            temporary.display()
 +        );
 +        return;
 +    }
 +    if let Err(error) = std::fs::rename(&temporary, path) {
 +        log::warn!(
-+            "Horizon: the menu pointer's place was not replaced ({}): {error}",
++            "KTAN Launcher: the menu pointer's place was not replaced ({}): {error}",
 +            path.display()
 +        );
 +        let _ = std::fs::remove_file(&temporary);
@@ -42977,7 +42977,7 @@ index e2db91e8975e07ca5ad31da17e82fb2cbca2cb2e..a8950295af7a6310c2568b2a50ac6b3a
 +        let data = match food_rules_sync::encode(&self.food_rules) {
 +            Ok(data) => data,
 +            Err(e) => {
-+                log::debug!("Horizon: food rules not sent: {e}");
++                log::debug!("KTAN Launcher: food rules not sent: {e}");
 +                return false;
 +            }
 +        };
@@ -61543,7 +61543,7 @@ index b1ef89eafd9e99ee7f88b59b8f0d22e6bf37049e..c2dbf142999a7485adbba1b17a95fc55
 +        value
 +    } else {
 +        log::warn!(
-+            "Horizon: fluid_state_definitions missing; using the built-in vanilla fluids"
++            "KTAN Launcher: fluid_state_definitions missing; using the built-in vanilla fluids"
 +        );
 +        synthesized = vanilla_fluid_definitions();
 +        &synthesized
@@ -62463,7 +62463,7 @@ index a799951de515683610b21bbda8ffe265b5ae0e34..ff685b56fd80e7d5f62a2eef462ec5f1
 +                let removed = nclrf_engine_api::dedupe_by(step);
 +                if removed > 0 {
 +                    log::warn!(
-+                        "Horizon: biome {} feature step {} repeated a placed feature {} time(s); \
++                        "KTAN Launcher: biome {} feature step {} repeated a placed feature {} time(s); \
 +                         removed before ordering",
 +                        biome.0,
 +                        index,

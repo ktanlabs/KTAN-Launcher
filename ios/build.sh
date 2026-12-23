@@ -7,10 +7,10 @@
 # Inputs:
 #   HORIZON_DIR       checkout of horizon-rust/horizon with horizon-ios added
 #   CARGO_TARGET_DIR  cargo target directory (default: $HORIZON_DIR/target)
-#   APP_NAME          app/executable name (default: NCLR)
+#   APP_NAME          app/executable name (default: KTANLauncher)
 #   MAIN_SOURCE       Objective-C entry source (default: $ROOT/ios/main_l1.m)
-#   BUNDLE_ID         CFBundleIdentifier (default: dev.zrxmaxlnx.nclr)
-#   DISPLAY_NAME      Home-screen name (default: NCLR)
+#   BUNDLE_ID         CFBundleIdentifier (default: com.ktan.launcher)
+#   DISPLAY_NAME      Home-screen name (default: KTAN Launcher)
 #   IPA_NAME          output IPA name (default: ${APP_NAME}-dev-unsigned.ipa)
 #   BUILD_DIR         app build directory (default: $ROOT/build)
 #   DIST_DIR          IPA output directory (default: $ROOT/dist)
@@ -18,8 +18,8 @@
 #   SDK_NAME          iphoneos (default) or iphonesimulator
 #   ARCH              arm64 (default), or x86_64 for the simulator
 #   IPHONEOS_DEPLOYMENT_TARGET  minimum OS version (default: 15.0)
-#   NCLR_SIGNING_PROFILE       optional Apple provisioning profile for BUNDLE_ID
-#   NCLR_SIGNING_IDENTITY      SHA-1 fingerprint of a signing certificate in the profile
+#   KTAN_SIGNING_PROFILE       optional Apple provisioning profile for BUNDLE_ID
+#   KTAN_SIGNING_IDENTITY      SHA-1 fingerprint of a signing certificate in the profile
 #   SHIP_BUNDLE       ship.hzr3 to place in the app for first-run assembly
 #                     (default: $ROOT/ship.hzr3 when present)
 #   WASM_STD          horizon-wasm-std.wasm placed beside the executable
@@ -32,9 +32,9 @@ HORIZON_DIR="${HORIZON_DIR:-/tmp/horizon}"
 TARGET_DIR="${CARGO_TARGET_DIR:-$HORIZON_DIR/target}"
 BUILD_NUMBER="${BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}"
 PROFILE="${PROFILE:-release}"
-APP_NAME="${APP_NAME:-NCLR}"
+APP_NAME="${APP_NAME:-KTANLauncher}"
 MAIN_SOURCE="${MAIN_SOURCE:-$ROOT/ios/main_l1.m}"
-BUNDLE_ID="${BUNDLE_ID:-dev.zrxmaxlnx.nclr}"
+BUNDLE_ID="${BUNDLE_ID:-com.ktan.launcher}"
 DISPLAY_NAME="${DISPLAY_NAME:-KTAN Launcher}"
 IPA_NAME="${IPA_NAME:-${APP_NAME}-dev-unsigned.ipa}"
 SHIP_BUNDLE="${SHIP_BUNDLE-}"
@@ -105,6 +105,11 @@ if nclr_uses_swift_sidebar "$MAIN_SOURCE"; then
         grep -Fq '_OBJC_CLASS_$_NCLRLauncherModalToolbar' "$OUT/launcher-symbols.txt"
         grep -Fq '+[NCLRGameLaunchCoordinator runFromWindow:resources:gameHome:sessionPath:loading:]' "$OUT/launcher-symbols.txt"
         grep -Fq '_horizon_ios_run' "$OUT/launcher-symbols.txt"
+        if grep -Fq horizon_ios_resume_title "$MAIN_SOURCE"; then
+            grep -Fq '_horizon_ios_attach_launcher' "$OUT/launcher-symbols.txt"
+            grep -Fq '_horizon_ios_launcher_parked' "$OUT/launcher-symbols.txt"
+            grep -Fq '_horizon_ios_resume_title' "$OUT/launcher-symbols.txt"
+        fi
     fi
     if grep -Fq 'moreServerVersionsChanged:' "$MAIN_SOURCE"; then
         grep -Fq 'moreServerVersionsChanged:' "$OUT/launcher-symbols.txt"
@@ -229,12 +234,12 @@ python3 "$ROOT/scripts/wasm-std.py" "$WASM_STD_DIR" ${STD_ARGS[@]+"${STD_ARGS[@]
 if nclr_uses_swift_sidebar "$MAIN_SOURCE"; then
     nclr_embed_swift_runtime "$APP" "$APP_NAME"
 fi
-if [ -n "${NCLR_SIGNING_PROFILE:-}" ] || [ -n "${NCLR_SIGNING_IDENTITY:-}" ]; then
+if [ -n "${KTAN_SIGNING_PROFILE:-}" ] || [ -n "${KTAN_SIGNING_IDENTITY:-}" ]; then
     test "$SDK_NAME" = iphoneos
-    test -n "${NCLR_SIGNING_PROFILE:?Provide the provisioning profile}"
-    test -n "${NCLR_SIGNING_IDENTITY:?Provide a certificate fingerprint}"
-    security cms -D -i "$NCLR_SIGNING_PROFILE" > "$OUT/signing-profile.plist"
-    python3 - "$OUT/signing-profile.plist" "$OUT/signing-entitlements.plist" "$BUNDLE_ID" "$NCLR_SIGNING_IDENTITY" <<'PY_SIGN'
+    test -n "${KTAN_SIGNING_PROFILE:?Provide the provisioning profile}"
+    test -n "${KTAN_SIGNING_IDENTITY:?Provide a certificate fingerprint}"
+    security cms -D -i "$KTAN_SIGNING_PROFILE" > "$OUT/signing-profile.plist"
+    python3 - "$OUT/signing-profile.plist" "$OUT/signing-entitlements.plist" "$BUNDLE_ID" "$KTAN_SIGNING_IDENTITY" <<'PY_SIGN'
 import datetime
 import hashlib
 import plistlib
@@ -260,13 +265,13 @@ requested = {
 }
 Path(entitlements_path).write_bytes(plistlib.dumps(requested))
 PY_SIGN
-    cp "$NCLR_SIGNING_PROFILE" "$APP/embedded.mobileprovision"
+    cp "$KTAN_SIGNING_PROFILE" "$APP/embedded.mobileprovision"
     if [ -d "$APP/Frameworks" ]; then
         while IFS= read -r -d '' library; do
-            codesign --force --sign "$NCLR_SIGNING_IDENTITY" --timestamp=none "$library"
+            codesign --force --sign "$KTAN_SIGNING_IDENTITY" --timestamp=none "$library"
         done < <(find "$APP/Frameworks" -type f -name '*.dylib' -print0)
     fi
-    codesign --force --sign "$NCLR_SIGNING_IDENTITY" --timestamp=none \
+    codesign --force --sign "$KTAN_SIGNING_IDENTITY" --timestamp=none \
         --entitlements "$OUT/signing-entitlements.plist" "$APP"
 else
     codesign --force --sign - --timestamp=none "$APP/$APP_NAME"

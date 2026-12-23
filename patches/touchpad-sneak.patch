@@ -201,7 +201,7 @@ index 9289a318552f9d1bcd7c5b22b1e7cb29928d671f..b4d2f5f601f9b8c30500ad37b9e7c9b8
 +                self.keys.press(key, Source::TouchSneak);
 +                self.toggles.0[SNEAK].click();
 +                if let Err(error) = self.key_pressed(key, key) {
-+                    log::warn!("Horizon: touch sneak: {error}");
++                    log::warn!("KTAN Launcher: touch sneak: {error}");
 +                }
 +            }
 +        } else if !playing || self.pause || self.pad.touch_sneak_pressed_at != Some(self.ticks) {

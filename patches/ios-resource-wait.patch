@@ -25,7 +25,7 @@ index ee73abf..3704fed 100644
 +            }
 +            let waited = started.elapsed().as_secs();
 +            if waited >= next_log {
-+                log::warn!("Horizon: waiting for world resources ({waited}s)");
++                log::warn!("KTAN Launcher: waiting for world resources ({waited}s)");
 +                next_log = waited + 2;
 +            }
 +            if std::time::Instant::now() >= deadline {

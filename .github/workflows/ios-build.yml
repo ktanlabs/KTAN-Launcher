@@ -1,4 +1,4 @@
-name: nclr-build
+name: KTAN Launcher iOS Build
 
 on:
   push:
@@ -36,9 +36,9 @@ jobs:
           set -euxo pipefail
           icon_test="$(mktemp -d)"
           trap 'rm -rf "$icon_test"' EXIT
-          mkdir -p "$icon_test/NCLR.app"
-          cp ios/Info-launcher.plist "$icon_test/NCLR.app/Info.plist"
-          bash ios/compile-app-icon.sh "$icon_test/NCLR.app" "$icon_test" "$PWD/ios/icons"
+          mkdir -p "$icon_test/KTANLauncher.app"
+          cp ios/Info-launcher.plist "$icon_test/KTANLauncher.app/Info.plist"
+          bash ios/compile-app-icon.sh "$icon_test/KTANLauncher.app" "$icon_test" "$PWD/ios/icons"
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: 1.100.0
@@ -124,30 +124,30 @@ jobs:
             exit 1
           fi
           cat "$RUNNER_TEMP/nclr-compat-after.log"
-      - name: Package NCLR
+      - name: Package KTAN Launcher
         env:
           HORIZON_DIR: ${{ runner.temp }}/horizon
         run: |
           set -euxo pipefail
           BUILD_NUMBER="$(TZ=Asia/Shanghai date +%Y%m%d%H%M)" \
           HORIZON_DIR="$HORIZON_DIR" PROFILE=release \
-            APP_NAME=NCLR \
+            APP_NAME=KTANLauncher \
             MAIN_SOURCE="$PWD/ios/main_l1.m" \
             INFO_PLIST="$PWD/ios/Info-launcher.plist" \
-            BUNDLE_ID=dev.zrxmaxlnx.nclr \
-            IPA_NAME=NCLR-V2.0.7-unsigned.ipa \
+            BUNDLE_ID=com.ktan.launcher \
+            IPA_NAME=KTAN-Launcher-V2.1.2-unsigned.ipa \
             ICON_DIR="$PWD/ios/icons" \
             RESOURCE_DIR="" SHIP_BUNDLE="" \
             WASM_STD_DIR="$PWD/ios/wasm-std" \
-            BUILD_DIR="$PWD/build-nclr" DIST_DIR="$PWD/dist-nclr" \
+            BUILD_DIR="$PWD/build-ktan" DIST_DIR="$PWD/dist-ktan" \
             bash ios/build.sh
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NCLR-V2.0.7-unsigned
+          name: KTAN-Launcher-V2.1.2-unsigned
           path: |
-            dist-nclr/*.ipa
-            dist-nclr/*.manifest.json
+            dist-ktan/*.ipa
+            dist-ktan/*.manifest.json
             ${{ runner.temp }}/nclr-compat-before.log
             ${{ runner.temp }}/nclr-compat-after.log
           if-no-files-found: error

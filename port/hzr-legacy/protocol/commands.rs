@@ -89,7 +89,7 @@ impl Bridge {
             if flags & 3 == 2 && !parser(self.p, r, &mut w)? {
                 // Unknown parsers carry opaque properties. Dropping just the
                 // tree still permits chat and commands typed by the player.
-                log::warn!("NCLR protocol {}: unsupported command parser", self.p);
+                log::warn!("KTAN Launcher protocol {}: unsupported command parser", self.p);
                 return Ok(vec![]);
             }
             if flags & 16 != 0 {

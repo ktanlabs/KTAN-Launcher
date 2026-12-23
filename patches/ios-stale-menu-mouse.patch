@@ -15,7 +15,7 @@ index 8e9e3a7..081a00c 100644
 +                    && owner != touch.id as u64
 +                    && !self.ios_direct_touches.contains(&owner)
 +                {
-+                    log::info!("Horizon: iOS dropped a stale menu-mouse owner {owner}");
++                    log::info!("KTAN Launcher: iOS dropped a stale menu-mouse owner {owner}");
 +                    self.menu_mouse_touch = None;
 +                }
                  crate::entry::note_ios_touch_input();

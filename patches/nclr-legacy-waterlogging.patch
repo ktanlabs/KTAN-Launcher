@@ -136,7 +136,7 @@
 +                                gui, vanilla_root.clone(), base.source().clone(),
 +                            ));
 +                        }
-+                        Err(e) => log::error!("Horizon: error UI unavailable: {e}"),
++                        Err(e) => log::error!("KTAN Launcher: error UI unavailable: {e}"),
 +                    }
 +                }
              }

@@ -2471,7 +2471,7 @@ index 37af012..4f33a46 100644
 +                    .map(|(name, ms)| format!("{}={ms:.1}", name.replace(' ', "_")))
 +                    .collect::<Vec<_>>()
 +                    .join(" ");
-+                log::info!("Horizon: shader pack pass times (ms): {line}");
++                log::info!("KTAN Launcher: shader pack pass times (ms): {line}");
 +            }
 +        }
 +    }
@@ -2507,7 +2507,7 @@ index 2511aa2..f276011 100644
 +                .and_then(|loaded| loaded.rest_loader.as_ref())
 +                .is_none_or(|loader| loader.ready().unwrap_or(false));
 +            log::info!(
-+                "Horizon: iOS loading {beat} title_drawn={} loaded={} rest_ready={rest_ready}",
++                "KTAN Launcher: iOS loading {beat} title_drawn={} loaded={} rest_ready={rest_ready}",
 +                self.title_drawn,
 +                self.loaded.is_some(),
 +            );
@@ -2592,7 +2592,7 @@ index 2511aa2..f276011 100644
 +                    | winit::event::TouchPhase::Cancelled
 +            ) {
 +                log::info!(
-+                    "Horizon: iOS touch {:?} id {} at {:.1},{:.1}",
++                    "KTAN Launcher: iOS touch {:?} id {} at {:.1},{:.1}",
 +                    touch.phase,
 +                    touch.id,
 +                    touch.location.x,
@@ -2842,15 +2842,15 @@ index f644b7b..3ed3d33 100644
                  )
 -                .map_err(|error| error.to_string())?;
 +                .map_err(|error| {
-+                    log::error!("Horizon: world rest failed: {error}");
++                    log::error!("KTAN Launcher: world rest failed: {error}");
 +                    error.to_string()
 +                })?;
-+                log::info!("Horizon: rest loader publishing");
++                log::info!("KTAN Launcher: rest loader publishing");
                  resources
                      .rest
                      .set(rest)
                      .map_err(|_| "world resources already loaded".to_owned())?;
-+                log::info!("Horizon: rest loader published");
++                log::info!("KTAN Launcher: rest loader published");
                  progress.set(9);
                  log::info!(
                      "Horizon: rest-ready after {} ms",
@@ -2897,7 +2897,7 @@ index ee73abf..3704fed 100644
 +            }
 +            let waited = started.elapsed().as_secs();
 +            if waited >= next_log {
-+                log::warn!("Horizon: waiting for world resources ({waited}s)");
++                log::warn!("KTAN Launcher: waiting for world resources ({waited}s)");
 +                next_log = waited + 2;
 +            }
 +            if std::time::Instant::now() >= deadline {
@@ -4166,7 +4166,7 @@ index b1ef89e..c2dbf14 100644
 +        value
 +    } else {
 +        log::warn!(
-+            "Horizon: fluid_state_definitions missing; using the built-in vanilla fluids"
++            "KTAN Launcher: fluid_state_definitions missing; using the built-in vanilla fluids"
 +        );
 +        synthesized = vanilla_fluid_definitions();
 +        &synthesized

@@ -1781,7 +1781,7 @@ index e310a2c..3a06e66 100644
 +    fn remote_food_rules(&mut self, data: &[u8]) {
 +        let rules = match food_rules_sync::decode(data) {
 +            Ok(rules) => rules,
-+            Err(e) => return log::debug!("Horizon: a bad food rules sync: {e}"),
++            Err(e) => return log::debug!("KTAN Launcher: a bad food rules sync: {e}"),
 +        };
 +        if let Some(r) = self.remote.as_mut() {
 +            r.food_rules = rules;
@@ -2262,7 +2262,7 @@ index 715a1aa..5728a27 100644
 +        let data = match food_rules_sync::encode(&self.food_rules) {
 +            Ok(data) => data,
 +            Err(e) => {
-+                log::debug!("Horizon: food rules not sent: {e}");
++                log::debug!("KTAN Launcher: food rules not sent: {e}");
 +                return false;
 +            }
 +        };

@@ -14,11 +14,11 @@ index 7eefcb2..d685e67 100644
 +        if let Some(path) = std::env::var_os("NCLR_MENU_CURSOR_PNG") {
 +            match crate::touch::touchpad::uploaded_png(std::path::Path::new(&path), 256 * 256) {
 +                Some((w, h, rgba)) => {
-+                    eprintln!("Horizon: menu cursor png {w}x{h} from {}", path.to_string_lossy());
++                    eprintln!("KTAN Launcher: menu cursor png {w}x{h} from {}", path.to_string_lossy());
 +                    images.push(("nclr/menu_cursor".to_owned(), w, h, rgba));
 +                }
 +                None => eprintln!(
-+                    "Horizon: menu cursor png not uploaded: {}",
++                    "KTAN Launcher: menu cursor png not uploaded: {}",
 +                    path.to_string_lossy()
 +                ),
 +            }
@@ -35,7 +35,7 @@ index 7eefcb2..d685e67 100644
 +        LOGGED.call_once(|| {
 +            let sprite = atlas.sprites.get("nclr/menu_cursor").map(|r| (r.w, r.h));
 +            eprintln!(
-+                "Horizon: menu cursor sprite={:?} points={:?} ppp={pixels_per_point}",
++                "KTAN Launcher: menu cursor sprite={:?} points={:?} ppp={pixels_per_point}",
 +                sprite,
 +                std::env::var("NCLR_MENU_CURSOR_SIZE_POINTS").ok(),
 +            );

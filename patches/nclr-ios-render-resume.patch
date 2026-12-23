@@ -14,7 +14,7 @@ diff --git a/crates/horizon-client-render/src/gfx.rs b/crates/horizon-client-ren
 +            submission_index: None,
 +            timeout: Some(std::time::Duration::from_millis(150)),
 +        }) {
-+            log::warn!("NCLR: iOS GPU drain incomplete on suspension: {error}");
++            log::warn!("KTAN Launcher: iOS GPU drain incomplete on suspension: {error}");
 +        }
 +    }
 +
@@ -160,7 +160,7 @@ diff --git a/crates/horizon-client/src/game/runtime/loading_screen.rs b/crates/h
 +                renderer.ios_pause_rendering();
 +            }
 +            self.app.suspended(event_loop);
-+            log::info!("NCLR: iOS drawing paused");
++            log::info!("KTAN Launcher: iOS drawing paused");
 +        }
 +
 +        fn resumed(&mut self, event_loop: &ActiveEventLoop) {
@@ -171,7 +171,7 @@ diff --git a/crates/horizon-client/src/game/runtime/loading_screen.rs b/crates/h
 +                // Time spent inactive is not a camera or upload-pacing step.
 +                self.app.reset_frame_clock();
 +                event_loop.set_control_flow(ControlFlow::Poll);
-+                log::info!("NCLR: iOS drawing resumed, refreshing frame resources");
++                log::info!("KTAN Launcher: iOS drawing resumed, refreshing frame resources");
 +            }
 +            self.app.resumed(event_loop);
 +        }

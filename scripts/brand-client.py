@@ -10,7 +10,7 @@ def display(key, value):
         return value
     if key == "horizon.plain.official":
         value = value.replace("playhorizon.dev", "nclauncher.top")
-    return re.sub(r"(?<![a-zA-Z0-9_])Horizon(?![a-zA-Z0-9_])", "NCLR", value)
+    return re.sub(r"(?<![a-zA-Z0-9_])Horizon(?![a-zA-Z0-9_])", "KTAN Launcher", value)
 
 
 def brand(engine):

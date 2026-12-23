@@ -148,6 +148,11 @@ if nclr_uses_swift_sidebar "$SOURCE"; then
         grep -Fq '_OBJC_CLASS_$_NCLRLauncherModalToolbar' "$UPLOAD/symbols.txt"
         grep -Fq '+[NCLRGameLaunchCoordinator runFromWindow:resources:gameHome:sessionPath:loading:]' "$UPLOAD/symbols.txt"
         grep -Fq '_horizon_ios_run' "$UPLOAD/symbols.txt"
+        if grep -Fq horizon_ios_resume_title "$SOURCE"; then
+            grep -Fq '_horizon_ios_attach_launcher' "$UPLOAD/symbols.txt"
+            grep -Fq '_horizon_ios_launcher_parked' "$UPLOAD/symbols.txt"
+            grep -Fq '_horizon_ios_resume_title' "$UPLOAD/symbols.txt"
+        fi
     fi
     grep -Fq 's11NCLRSidebar' "$UPLOAD/symbols.txt"
     grep -Fq '/SwiftUI.framework/SwiftUI' "$UPLOAD/libraries.txt"
@@ -177,7 +182,7 @@ if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRDownloadCenter[
     grep -Fq 'NCLRCommunityInstallStaged' "$UPLOAD/symbols.txt"
     grep -Fq 'nclr_community_validate_archive' "$UPLOAD/symbols.txt"
     LC_ALL=C strings -a "$EXECUTABLE" > "$UPLOAD/strings.txt"
-    grep -Fq 'dev.zrxmaxlnx.nclr.resource-downloads' "$UPLOAD/strings.txt"
+    grep -Fq 'com.ktan.launcher.resource-downloads' "$UPLOAD/strings.txt"
 fi
 if grep -Fq 'NCLRLocalModInfo(' "$SOURCE"; then
     grep -Fq '_horizon_ios_local_mod_info' "$UPLOAD/symbols.txt"

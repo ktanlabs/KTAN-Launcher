@@ -92,7 +92,7 @@ pub(super) fn diagnostic(p: i32, state: State, direction: &str, id: i32, e: Erro
         "invalid packet layout"
     };
     Error::new(format!(
-        "NCLR protocol {p} {state:?} {direction} 0x{id:02x}: {reason}"
+        "KTAN Launcher protocol {p} {state:?} {direction} 0x{id:02x}: {reason}"
     ))
 }
 fn fail(reason: &'static str) -> Error {

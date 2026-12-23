@@ -1,65 +1,68 @@
 <p align="center">
-  <img src="assets/readme/icon.webp" width="128" alt="KTAN Launcher 图标">
+  <img src="assets/ktan-logo.png" width="160" alt="KTAN Launcher logo">
 </p>
 
 <h1 align="center">KTAN Launcher</h1>
 
-<p align="center">Native Craft Launcher · Rust</p>
+<p align="center">Minecraft: Java Edition on iPhone and iPad · Rust / Horizon engine</p>
 
 <p align="center">
-  <a href="https://nclauncher.top">官网</a> ·
-  <a href="https://nclauncher.top/download/">下载</a> ·
-  <a href="https://github.com/NativeCraftLauncherRust/NCLR/releases">Releases</a> ·
-  <a href="https://github.com/NativeCraftLauncherRust/NCLR/issues">Issues</a>
+  English · <a href="README.tr.md">Türkçe</a> ·
+  <a href="https://github.com/ktanlabs/KTAN-Launcher/releases">Releases</a> ·
+  <a href="https://github.com/ktanlabs/KTAN-Launcher/issues">Issues</a>
 </p>
 
-在 iPhone 和 iPad 上运行 Minecraft: Java Edition 的开源启动器。游戏由 Horizon 的 Rust 客户端运行，通过 wgpu 调用 Metal 渲染；游戏资源在设备上准备，无需在电脑上预先生成。
+KTAN Launcher is an open-source launcher that runs Minecraft: Java Edition on iPhone and iPad. The game runs on the Horizon Rust client and renders with Metal through wgpu. Game resources are prepared directly on the device, so no computer is needed.
 
-![KTAN Launcher 游戏截图](assets/readme/gameplay.webp)
+![KTAN Launcher gameplay](assets/readme/gameplay.webp)
 
-## 功能
+## Features
 
-- iOS / iPadOS 15.0 及以上，arm64，横屏
-- Metal 渲染，跟随屏幕刷新率（60 / 120 Hz）
-- Microsoft 正版、第三方 Yggdrasil 与离线账号
-- 版本、模组、光影和资源包管理，内置模组社区与下载中心
-- 可编辑的触控布局：按键位置、尺寸、透明度、组合键和四种场景
-- 摇杆或十字键、准心或触摸模式，附 TouchController 触控模组
-- 外接键盘、鼠标，陀螺仪视角与灵敏度调节
-- 资源在设备上下载与校验，默认使用 BMCLAPI 国内源（失败自动回退官方源）
-- 局域网和服务器联机
-- 深色、浅色与跟随系统主题
+- iOS / iPadOS 15.0 or later, arm64, landscape
+- Metal rendering that follows the display refresh rate (60 / 120 Hz)
+- Microsoft premium, third-party Yggdrasil and offline accounts
+- Version, mod, shader and resource pack management, with a built-in mod community and download center
+- Editable touch layouts: key position, size, opacity, macros and four scenes (in-game, inventory, pause menu, chat)
+- Keypad or Touchpad, crosshair or touch mode, joystick dead zone and safe zone, tap-and-hold controls and the TouchController touch mod
+- Menu-only close button in the top-right corner for inventory and pause screens
+- External keyboard and mouse support, custom menu cursors, gyroscope look and sensitivity settings
+- On-device resource download and verification, using BMCLAPI by default with automatic fallback to the official source
+- LAN and server multiplayer, plus direct multiplayer
+- Yes Steve Model (YSM) Lab: import open model folders, preview textured models, bind animations and choose per-entity skins
+- Bedrock `poly_mesh` support and in-game per-entity model picker
+- Dark, light and system themes
+- Fully localized interface in Turkish and English
 
-## 安装
+## Installation
 
-从 [Releases](https://github.com/NativeCraftLauncherRust/NCLR/releases) 或[官网下载页](https://nclauncher.top/download/)获取 IPA。
+Get the IPA from [Releases](https://github.com/ktanlabs/KTAN-Launcher/releases).
 
-发行包是未签名构建，需要用你自己的 Apple 开发者证书或侧载工具签名后安装。安装包只包含 KTAN Launcher 项目代码，首次启动时应用会从 Mojang 官方清单获取版本信息并校验游戏文件，文件默认通过 BMCLAPI 国内源下载并在失败时回退官方源，也可以在同一设置页切换为官方源。准备资源的过程需要保持应用在前台。
+Release builds are unsigned. Sign the IPA with your own Apple developer certificate or a sideload tool before installing it. The package contains only KTAN Launcher code. On first launch the app reads the official Mojang version manifest and verifies the game files. Files download from BMCLAPI by default and fall back to the official source on failure. You can also switch to the official source on the same settings page. Keep the app in the foreground while resources are prepared.
 
-在线登录和联机需要有效的 Microsoft 账号与 Minecraft: Java Edition 访问资格。
+Online login and multiplayer need a valid Microsoft account with Minecraft: Java Edition ownership.
 
-## 实现
+## How it works
 
-KTAN Launcher 使用 Horizon 作为游戏引擎，负责启动器界面、iOS 平台集成、输入和资源准备。Horizon 提供 Java 版客户端逻辑、世界与渲染；KTAN Launcher 固定上游修订版，编译为 arm64 静态库，通过 C ABI 和 UIKit 生命周期接到同一个进程。
+KTAN Launcher uses Horizon as its game engine. The launcher owns the interface, iOS platform integration, input and resource preparation. Horizon provides the Java Edition client logic, world and rendering; KTAN Launcher pins an upstream revision, builds it as an arm64 static library and connects it to UIKit life cycle through a C ABI.
 
-游戏文件由设备直接下载，导出与组装链路见下一节。仓库和发行包都不包含 Minecraft 专有资源。
+Game files are downloaded directly by the device. Neither the repository nor the release packages contain proprietary Minecraft assets.
 
-## 作者移植的 Rust 资源导出与设备端组装链
+## On-device Rust resource export and assembly chain
 
-KTAN Launcher 包含作者移植并整合的 Rust 资源导出与设备端组装链路。这条链路让 iPhone 使用玩家自己下载的 `client.jar` 在设备上生成 Horizon 所需的数据表，不再依赖预先生成的 `ship.hzr3`，也不需要在电脑上运行资源准备工具。
+KTAN Launcher includes a Rust resource export and on-device assembly chain ported and integrated by the authors. It lets the iPhone generate the data tables Horizon needs from the player's own `client.jar`, instead of relying on a pre-generated `ship.hzr3` or running resource tools on a computer.
 
-资源准备流程如下。
+Resource preparation steps:
 
-1. 从 Mojang 官方版本清单获取当前版本的 `client.jar` 与资源索引
-2. `hzr-export` 在设备上读取 JAR 字节码和 Minecraft 数据文件
-3. 生成方块、物品、命令、碰撞、生物、渲染、结构、创造模式等 38 组数据表
-4. `hzr-device` 将数据表组装为本地资源目录
-5. 生成 `horizon-resources.json` 和准备完成标记
-6. 所有原始文件与生成结果只保存在当前设备
+1. Read the current version's `client.jar` and resource index from the official Mojang manifest
+2. `hzr-export` reads the JAR bytecode and Minecraft data files on the device
+3. Generate 38 data table groups (blocks, items, commands, collision, mobs, rendering, structures, creative mode and more)
+4. `hzr-device` assembles the tables into a local resource directory
+5. Write `horizon-resources.json` and the preparation marker
+6. All original files and generated data stay on the device
 
-## 从源码构建
+## Build from source
 
-需要 macOS、Xcode 和 Rust 工具链。完整步骤见 [docs/project-notes.md](docs/project-notes.md) 的「从源码构建」。
+You need macOS, Xcode and the Rust toolchain. Full steps are in [docs/project-notes.md](docs/project-notes.md).
 
 ```bash
 rustup target add aarch64-apple-ios wasm32-unknown-unknown
@@ -67,16 +70,24 @@ HORIZON_DIR="$PWD/.local/horizon" bash scripts/prepare-horizon.sh
 HORIZON_DIR="$PWD/.local/horizon" PROFILE=release bash scripts/build-launcher.sh
 ```
 
-产物位于 `dist/`，构建脚本会同时写出带提交号和工作区状态的 manifest。
+Artifacts are written to `dist/`. The build script also writes a manifest with the commit hash and workspace status. The bundled iOS workflow (`.github/workflows/ios-build.yml`) builds and verifies the IPA on push to `main`.
 
-## 说明
+Optional signing environment variables for `ios/build.sh`:
 
-KTAN Launcher 与 Mojang、Microsoft 没有隶属或授权关系。仓库不附带游戏 JAR、资源索引、纹理、音效等官方内容，也不提供游戏资源镜像。完整的版权说明、资源分发原则、构建细节和 TouchController 移植说明在 [docs/project-notes.md](docs/project-notes.md)。
+- `KTAN_SIGNING_PROFILE`: path to an Apple provisioning profile for `com.ktan.launcher`
+- `KTAN_SIGNING_IDENTITY`: SHA-1 fingerprint of a signing certificate inside that profile
 
-项目以 [LGPL-3.0](LICENSE) 发布，第三方组件沿用各自的许可证。
+Without these variables the build signs ad-hoc, so the IPA stays re-signable with Sideloadly or AltStore.
 
-## 开发者
+## Notes
 
-**ZRXMAXLNX & 可心**
+KTAN Launcher is not affiliated with or endorsed by Mojang or Microsoft. The repository does not include game JARs, resource indexes, textures, sounds or other official content, and it does not host game resource mirrors. See [docs/project-notes.md](docs/project-notes.md) for copyright notes, resource distribution rules, build details and the TouchController port.
 
-感谢 Horizon、Starling、winit、TouchController 及所有贡献者。
+The project is released under [LGPL-3.0](LICENSE). Third-party components keep their own licenses.
+
+## Developers
+
+**ZRXMAXLNX & 可心** — original NCLR authors  
+**KTAN Launcher** is a fork with Turkish and English localization, KTAN branding and an expanded touch system.
+
+Thanks to Horizon, Starling, winit, TouchController and all contributors.

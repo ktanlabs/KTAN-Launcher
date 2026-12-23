@@ -160,7 +160,7 @@ index 9fed956..43ea9a1 100644
 +            self.pad.inject_state(Default::default());
 +            self.reset_touchpad_context(event_loop, None);
 +        }
-+        log::info!("Horizon: iOS touch keyboard/mouse mode active={active}");
++        log::info!("KTAN Launcher: iOS touch keyboard/mouse mode active={active}");
 +    }
 +
 +    #[cfg(target_os = "ios")]

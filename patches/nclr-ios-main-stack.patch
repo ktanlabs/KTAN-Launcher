@@ -19,7 +19,7 @@
 +    match room {
 +        Ok(bytes) => run_with_ios_stack(Some(bytes), body),
 +        Err(error) => {
-+            eprintln!("Horizon: iOS main stack measurement unavailable: {error}");
++            eprintln!("KTAN Launcher: iOS main stack measurement unavailable: {error}");
 +            run_with_ios_stack(None, body)
 +        }
 +    }
@@ -37,11 +37,11 @@
 +    // Leave space for the event loop above the reservation checked at guest entry.
 +    let size = thread_bytes() + HOST_HEADROOM;
 +    if let Some(bytes) = room.filter(|&n| n >= size) {
-+        eprintln!("Horizon: iOS main stack: native, {} KiB available", bytes / 1024);
++        eprintln!("KTAN Launcher: iOS main stack: native, {} KiB available", bytes / 1024);
 +        return Ok(body());
 +    }
 +    eprintln!(
-+        "Horizon: iOS main stack: guarded, {} KiB confirmed, {} MiB reserved",
++        "KTAN Launcher: iOS main stack: guarded, {} KiB confirmed, {} MiB reserved",
 +        room.unwrap_or_default() / 1024,
 +        size >> 20
 +    );

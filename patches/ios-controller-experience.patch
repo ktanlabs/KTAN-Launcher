@@ -728,7 +728,7 @@ index 9b57ade..ee17b06 100644
 +            if self.keys.press(sprint, Source::TouchSprint) {
 +                self.pad.touch_sprint_pressed_at = Some(self.ticks);
 +                if let Err(error) = self.key_pressed(sprint, sprint) {
-+                    log::warn!("Horizon: touch sprint: {error}");
++                    log::warn!("KTAN Launcher: touch sprint: {error}");
 +                }
 +            }
 +        } else if !playing || self.pause || self.pad.touch_sprint_pressed_at != Some(self.ticks) {

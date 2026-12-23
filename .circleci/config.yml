@@ -24,21 +24,21 @@ jobs:
             cd "$HOME/horizon"
             IPHONEOS_DEPLOYMENT_TARGET=15.0 cargo build -p horizon-ios --target aarch64-apple-ios --profile release
       - run:
-          name: Package NCLR
+          name: Package KTAN Launcher
           command: |
             export HORIZON_DIR="$HOME/horizon"
             HORIZON_DIR="$HORIZON_DIR" PROFILE=release \
-              APP_NAME=NCLR \
+              APP_NAME=KTANLauncher \
               MAIN_SOURCE="$PWD/ios/main_l1.m" \
               INFO_PLIST="$PWD/ios/Info-launcher.plist" \
-              BUNDLE_ID=dev.zrxmaxlnx.nclr \
-              IPA_NAME=NCLR-L1.1-unsigned.ipa \
+              BUNDLE_ID=com.ktan.launcher \
+              IPA_NAME=KTAN-Launcher-unsigned.ipa \
               ICON_DIR="$PWD/ios/icons" \
               RESOURCE_DIR="" SHIP_BUNDLE="" \
-              BUILD_DIR="$PWD/build-nclr" DIST_DIR="$PWD/dist-nclr" \
+              BUILD_DIR="$PWD/build-ktan" DIST_DIR="$PWD/dist-ktan" \
               bash ios/build.sh
       - store_artifacts:
-          path: dist-nclr
+          path: dist-ktan
 
 workflows:
   build:

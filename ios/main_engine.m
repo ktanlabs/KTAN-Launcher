@@ -1,5 +1,6 @@
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
+#import "NCLRLocalization.h"
 
 extern int horizon_ios_run(const char *resources, const char *game_dir);
 extern const char *horizon_ios_fetch(const char *version, const char *jar_dir,
@@ -41,7 +42,7 @@ static void Log(NSString *format, ...) {
     va_start(arguments, format);
     NSString *line = [[NSString alloc] initWithFormat:format arguments:arguments];
     va_end(arguments);
-    NSLog(@"Horizon: %@", line);
+    NSLog(@"KTAN Launcher: %@", line);
     if (gLogPath == nil) {
         return;
     }
@@ -152,7 +153,7 @@ static NSString *Describe(FirstRun *run) {
     self.view.backgroundColor = [UIColor colorWithWhite:0.06 alpha:1];
 
     self.title = [[UILabel alloc] initWithFrame:CGRectMake(24, 70, self.view.bounds.size.width - 48, 34)];
-    self.title.text = @"Preparing NCLR";
+    self.title.text = NCLRT(@"ui.preparing.ktan.launcher");
     self.title.textColor = [UIColor whiteColor];
     self.title.font = [UIFont boldSystemFontOfSize:28];
     [self.view addSubview:self.title];

@@ -138,6 +138,11 @@ nclr_stage_touchpad_resources() {
     # Turkish and English translation tables, read by NCLRLocalization at runtime.
     rm -rf "$app/Localization"
     cp -R "$ROOT/ios/Localization" "$app/Localization"
+    for lproj in "$ROOT/ios/Localization/"*.lproj; do
+        [ -d "$lproj" ] || continue
+        rm -rf "$app/$(basename "$lproj")"
+        cp -R "$lproj" "$app/"
+    done
 }
 
 nclr_embed_swift_runtime() {

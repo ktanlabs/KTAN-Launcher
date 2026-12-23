@@ -150,7 +150,7 @@ diff --git a/crates/horizon-client/src/game/interface/pad/mod.rs b/crates/horizo
 +            && crate::entry::ios_touches_idle()
 +        {
 +            self.ios_direct_touches.clear();
-+            log::info!("Horizon: cleared stale iOS touch ownership for controller");
++            log::info!("KTAN Launcher: cleared stale iOS touch ownership for controller");
 +        }
          let available = self.focused
              && self.ios_direct_touches.is_empty()

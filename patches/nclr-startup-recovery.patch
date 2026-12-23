@@ -29,7 +29,7 @@
 +        };
          log::warn!(
 -            "Horizon: resource packs failed to load ({failure}); using the default resources"
-+            "Horizon: resource packs failed to load ({failure}); retrying without selected packs"
++            "KTAN Launcher: resource packs failed to load ({failure}); retrying without selected packs"
          );
          pack_error = Some(failure);
          can_rollback = false;

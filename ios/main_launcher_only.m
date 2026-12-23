@@ -3,7 +3,7 @@
 #import <Security/Security.h>
 
 
-static NSString *const kNCLRService = @"dev.zrxmaxlnx.nclr.launcher";
+static NSString *const kNCLRService = @"com.ktan.launcher.launcher";
 static NSString *const kNCLRAccount = @"minecraft-access-token";
 static NSString *const kNCLRClientKey = @"NCLRMicrosoftClientID";
 static NSString *const kNCLRAccountNameKey = @"NCLRAccountName";
@@ -864,7 +864,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
     NCLRStore *store = NCLRStore.shared;
     NCLRVersion *selected = store.selected;
     [self.stack addArrangedSubview:[self headerWithTitle:NCLRT(@"ui.home")
-                                                subtitle:@"Minecraft: Java Edition · NCLR"
+                                                subtitle:@"Minecraft: Java Edition · KTAN Launcher"
                                              actionTitle:nil action:nil]];
 
     UIView *hero = [self card];
@@ -1726,14 +1726,14 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
 
     UIView *brand = [[UIView alloc] init];
     brand.translatesAutoresizingMaskIntoConstraints = NO;
-    UILabel *mark = [self label:@"N" size:24.0 weight:UIFontWeightHeavy
+    UILabel *mark = [self label:@"K" size:24.0 weight:UIFontWeightHeavy
                           color:NCLRColor(0.55, 1.0, 0.78, 1.0)];
     mark.textAlignment = NSTextAlignmentCenter;
     mark.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.055];
     mark.layer.cornerRadius = 12.0;
     mark.layer.masksToBounds = YES;
     mark.translatesAutoresizingMaskIntoConstraints = NO;
-    UILabel *title = [self label:@"NCLR" size:22.0 weight:UIFontWeightBold
+    UILabel *title = [self label:@"KTAN Launcher" size:22.0 weight:UIFontWeightBold
                            color:NCLRColor(0.93, 0.96, 1.0, 1.0)];
     UILabel *subtitle = [self label:@"LAUNCHER" size:8.0 weight:UIFontWeightBold
                              color:NCLRColor(0.45, 0.55, 0.63, 1.0)];

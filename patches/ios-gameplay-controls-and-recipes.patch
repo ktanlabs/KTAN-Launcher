@@ -195,7 +195,7 @@ index 89da8031adb5c217f2bcb9392aaf73a0c1ef5fad..9b57ade0407cf1f6828cac05e5e65474
 +            if !self.keys.held_by(&jump, Source::TouchJump) {
 +                self.pad.touch_jump_pressed_at = Some(self.ticks);
 +                if let Err(error) = self.mapped_key(jump, true, false, jump, Source::TouchJump) {
-+                    log::warn!("Horizon: touch jump: {error}");
++                    log::warn!("KTAN Launcher: touch jump: {error}");
 +                }
 +            }
 +        } else if !playing || self.pause || self.pad.touch_jump_pressed_at != Some(self.ticks) {

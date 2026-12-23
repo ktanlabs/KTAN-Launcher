@@ -168,7 +168,7 @@ NSDictionary *NCLRCommunityLink(NSURL *url) {
         service = [self new];
         service.home = home;
         service.platform = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad ? @"ipados" : @"ios";
-        service.worker = dispatch_queue_create("dev.zrxmaxlnx.nclr.mods", DISPATCH_QUEUE_SERIAL);
+        service.worker = dispatch_queue_create("com.ktan.launcher.mods", DISPATCH_QUEUE_SERIAL);
     });
     return service;
 }

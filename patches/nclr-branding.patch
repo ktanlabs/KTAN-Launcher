@@ -4,7 +4,7 @@
                      }
                  }
 -                let version = format!("Horizon {} (Rust)", horizon_core::VANILLA_VERSION);
-+                let version = format!("NCLR {} (Rust)", horizon_core::VANILLA_VERSION);
++                let version = format!("KTAN Launcher {} (Rust)", horizon_core::VANILLA_VERSION);
                  batch.text(atlas, &version, 2.0, h - 10.0, u32::MAX, true);
                  // A nightly names its build in the top-left corner, the one spot no button reaches at any GUI
 --- a/crates/horizon-client/src/net.rs
@@ -13,7 +13,7 @@
 
  /// Shown when an online-mode server asks a client without an account to authenticate.
 -pub const NOT_SIGNED_IN: &str = "This server is in online mode. Sign in with your Microsoft account in the Horizon launcher to join it.";
-+pub const NOT_SIGNED_IN: &str = "This server is in online mode. Sign in with your Microsoft account in the NCLR launcher to join it.";
++pub const NOT_SIGNED_IN: &str = "This server is in online mode. Sign in with your Microsoft account in the KTAN Launcher launcher to join it.";
 
  /// A translation, or the key itself (Language.getOrDefault).
 --- a/crates/horizon-client/src/no_resources.rs
@@ -22,7 +22,7 @@
      fn a_hook_gives_the_text_and_the_page() {
          let screen = screen(Some(GET));
 -        assert_eq!(screen.title, "Start Horizon from the launcher");
-+        assert_eq!(screen.title, "Start NCLR from the launcher");
++        assert_eq!(screen.title, "Start KTAN Launcher from the launcher");
          assert_eq!(
              screen.paragraphs[2],
 --- a/crates/horizon-client/src/game/network/remote/menus.rs
@@ -31,7 +31,7 @@
                  self.add_chat_line(
                      horizon_client::text::Text::literal(format!(
 -                        "(Horizon cannot show {menu} screens yet)"
-+                        "(NCLR cannot show {menu} screens yet)"
++                        "(KTAN Launcher cannot show {menu} screens yet)"
                      )),
                      horizon_client::chat::ChatSource::Client,
 --- a/crates/horizon-client/src/game/runtime/graphics_tuning.rs
@@ -40,7 +40,7 @@
              "Could not access the local benchmark. Try again."
          } else if self.running {
 -            "Benchmark running. Close Horizon to pause it."
-+            "Benchmark running. Close NCLR to pause it."
++            "Benchmark running. Close KTAN Launcher to pause it."
          } else if self.session.as_ref().is_some_and(|s| !s.is_complete()) {
              "Benchmark interrupted. It resumes at the next trial."
 --- a/crates/horizon-client/src/game/runtime/window_handler.rs
@@ -49,7 +49,7 @@
          self.fullscreen = horizon_client::window::FullscreenState::new(fullscreen);
          let attributes =
 -            horizon_client::window::with_icon(Window::default_attributes().with_title("Horizon"));
-+            horizon_client::window::with_icon(Window::default_attributes().with_title("NCLR"));
++            horizon_client::window::with_icon(Window::default_attributes().with_title("KTAN Launcher"));
          // NCLR: the home bar auto-hides; both system edges stay deferred, so a
          // thumb at the bottom (or the top) reaches the game before the
 --- a/crates/horizon-client/src/game/runtime/no_resources.rs
@@ -58,7 +58,7 @@
          }
          let attributes =
 -            horizon_client::window::with_icon(Window::default_attributes().with_title("Horizon"))
-+            horizon_client::window::with_icon(Window::default_attributes().with_title("NCLR"))
++            horizon_client::window::with_icon(Window::default_attributes().with_title("KTAN Launcher"))
                  .with_inner_size(winit::dpi::LogicalSize::new(1040.0, 700.0));
          // NCLR: the home bar auto-hides; both system edges stay deferred, so a
 --- a/crates/horizon-client/src/game/runtime/split/windows.rs
@@ -67,45 +67,45 @@
          };
          if self.players() > 1 && !who.is_empty() {
 -            format!("Horizon{name} · {}", who.join(", "))
-+            format!("NCLR{name} · {}", who.join(", "))
++            format!("KTAN Launcher{name} · {}", who.join(", "))
          } else {
 -            format!("Horizon{name}")
-+            format!("NCLR{name}")
++            format!("KTAN Launcher{name}")
          }
      }
 @@ -541,5 +541,5 @@
                  Some((at, size)) => {
                      let attributes = attributes
 -                        .with_title(format!("Horizon {key}"))
-+                        .with_title(format!("NCLR {key}"))
++                        .with_title(format!("KTAN Launcher {key}"))
                          .with_decorations(false)
                          .with_position(at)
 @@ -569,5 +569,5 @@
                          }
                      }
 -                    .with_title("Horizon")
-+                    .with_title("NCLR")
++                    .with_title("KTAN Launcher")
                  }
              };
 @@ -589,5 +589,5 @@
                  window.set_outer_position(at);
                  #[cfg(target_os = "macos")]
 -                above_menu_bar(&format!("Horizon {key}"));
-+                above_menu_bar(&format!("NCLR {key}"));
++                above_menu_bar(&format!("KTAN Launcher {key}"));
              }
              match made {
 @@ -607,5 +607,5 @@
                  // drawn meanwhile) and the window is forgotten.
                  Err(e) => {
 -                    log::warn!("Horizon: splitscreen: no Window {key}: {e}");
-+                    log::warn!("NCLR: splitscreen: no Window {key}: {e}");
++                    log::warn!("KTAN Launcher: splitscreen: no Window {key}: {e}");
                      failed.push(*key);
                  }
 @@ -667,5 +667,5 @@
                  // One failing to leave doesn't keep the others in.
                  if let Err(e) = guest.game.leave_server(None) {
 -                    log::warn!("Horizon: splitscreen: P{} could not leave: {e}", guest.seat);
-+                    log::warn!("NCLR: splitscreen: P{} could not leave: {e}", guest.seat);
++                    log::warn!("KTAN Launcher: splitscreen: P{} could not leave: {e}", guest.seat);
                  }
              } else {
 --- a/crates/horizon-client-render/src/settings_shell.rs
@@ -114,7 +114,7 @@
      let (x, y) = (cols.side_x, cols.side_y);
      style::fill(batch, atlas, [x, y + 2.0, 6.0, 6.0], style::accent());
 -    let horizon = Text::literal("Horizon");
-+    let horizon = Text::literal("NCLR");
++    let horizon = Text::literal("KTAN Launcher");
      batch.text_styled(atlas, &horizon, x + 10.0, y, style::WHITE, true);
      let title = Text::literal(title);
 --- a/crates/horizon-client-render/src/options_ui_graphics_tests.rs
@@ -123,7 +123,7 @@
              &mut |_, _| {},
          );
 -        assert_eq!(look.label(&s, &ui.output).plain(), "Look: Horizon");
-+        assert_eq!(look.label(&s, &ui.output).plain(), "Look: NCLR");
++        assert_eq!(look.label(&s, &ui.output).plain(), "Look: KTAN Launcher");
          assert_eq!(look.blocked(&s, &ui.output), None, "{reason}");
      }
 --- a/crates/horizon-client-render/src/graphics_ui.rs
@@ -141,7 +141,7 @@
              horizon_world::json_file::read(&root.join("horizon-resources.json"))?;
          if manifest.data_version != i64::from(DATA_VERSION) {
 -            return Err(invalid("resources do not match Horizon's pinned data version").into());
-+            return Err(invalid("resources do not match NCLR's pinned data version").into());
++            return Err(invalid("resources do not match KTAN Launcher's pinned data version").into());
          }
          let (registry, flags) = horizon_world::level::data::load_registry_with_flags(root)?;
 --- a/crates/horizon-client-render/src/crash.rs
@@ -150,7 +150,7 @@
          log::Level::Error,
          &format!(
 -            "Horizon crashed: {}\n{}",
-+            "NCLR crashed: {}\n{}",
++            "KTAN Launcher crashed: {}\n{}",
              report.error,
              report
 --- a/crates/horizon-client/src/reconnect.rs
@@ -159,14 +159,14 @@
          );
          assert!(!allowed(
 -            "This server is in online mode. Horizon only joins offline-mode servers.",
-+            "This server is in online mode. NCLR only joins offline-mode servers.",
++            "This server is in online mode. KTAN Launcher only joins offline-mode servers.",
              Some("horizon.multiplayer.not_signed_in"),
              true
 @@ -370,5 +370,5 @@
          assert_eq!(
              zh("horizon.multiplayer.not_signed_in"),
 -            "该服务器为在线模式服务器。请先在 Horizon 启动器中登录 Microsoft 账户再加入。"
-+            "该服务器为在线模式服务器。请先在 NCLR 启动器中登录 Microsoft 账户再加入。"
++            "该服务器为在线模式服务器。请先在 KTAN Launcher 启动器中登录 Microsoft 账户再加入。"
          );
          // Shutdowns, a full server and a slow login are retried, kicks and
 --- a/crates/horizon-client/src/debug_overlay.rs
@@ -175,14 +175,14 @@
              lines,
              [
 -                "Horizon pass detail (timestamps inside passes)",
-+                "NCLR pass detail (timestamps inside passes)",
++                "KTAN Launcher pass detail (timestamps inside passes)",
                  "GPU culling › cull: 0.31 ms",
                  "P3: 1.00M fragments, 4000.00 per pixel, 1.00k vertices, 300 of 400 triangles kept",
 @@ -742,5 +742,5 @@
              lines,
              [
 -                "Horizon pass detail (separate passes, adds GPU time)",
-+                "NCLR pass detail (separate passes, adds GPU time)",
++                "KTAN Launcher pass detail (separate passes, adds GPU time)",
                  "GPU counters: Vulkan only"
              ]
 --- a/crates/horizon-client/src/game/interface/debug_lines.rs
@@ -191,18 +191,18 @@
                      // Horizon's own passes, in a group of their own.
                      let own_lines = self.renderer.as_ref().map_or_else(Vec::new, |r| {
 -                        overlay::labelled_pass_lines("Horizon GPU", &r.own_pass_times())
-+                        overlay::labelled_pass_lines("NCLR GPU", &r.own_pass_times())
++                        overlay::labelled_pass_lines("KTAN Launcher GPU", &r.own_pass_times())
                      });
                      if self.debug && !own_lines.is_empty() {
 -                        d.group("Horizon passes", own_lines);
-+                        d.group("NCLR passes", own_lines);
++                        d.group("KTAN Launcher passes", own_lines);
                      }
                      let detail_lines = self.renderer.as_ref().map_or_else(Vec::new, |r| {
 @@ -193,5 +193,5 @@
                      });
                      if self.debug && !detail_lines.is_empty() {
 -                        d.group("Horizon pass detail", detail_lines);
-+                        d.group("NCLR pass detail", detail_lines);
++                        d.group("KTAN Launcher pass detail", detail_lines);
                      }
                  }
 --- a/crates/horizon-client/src/game/runtime/loading_screen.rs
@@ -211,28 +211,28 @@
          self.fullscreen = horizon_client::window::FullscreenState::new(fullscreen);
          let attributes =
 -            horizon_client::window::with_icon(Window::default_attributes().with_title("Horizon"));
-+            horizon_client::window::with_icon(Window::default_attributes().with_title("NCLR"));
++            horizon_client::window::with_icon(Window::default_attributes().with_title("KTAN Launcher"));
          // NCLR: the home bar auto-hides; both system edges stay deferred, so a
          // thumb at the bottom (or the top) reaches the game before the
 @@ -1252,5 +1252,5 @@
          let launcher = get.map_or(String::new(), |get| {
              format!(
 -                "Horizon is started from its launcher: download it at {} (Download). It needs \
-+                "NCLR is started from its launcher: download it at {} (Download). It needs \
++                "KTAN Launcher is started from its launcher: download it at {} (Download). It needs \
                   your own Minecraft: Java Edition; the launcher signs you in and prepares the \
                   game files.\nDevelopers: ",
 @@ -1259,5 +1259,5 @@
          });
          return Some(format!(
 -            "Horizon's prepared game files are missing: no horizon-resources.json in {}\n\
-+            "NCLR's prepared game files are missing: no horizon-resources.json in {}\n\
++            "KTAN Launcher's prepared game files are missing: no horizon-resources.json in {}\n\
               {launcher}horizon-prepare --prepare, or pass --resources <folder>",
              shown.display(),
 @@ -1266,5 +1266,5 @@
      damaged_prepared(root).map(|problem| {
          format!(
 -            "Horizon's prepared game files are damaged: {problem} in {}\n\
-+            "NCLR's prepared game files are damaged: {problem} in {}\n\
++            "KTAN Launcher's prepared game files are damaged: {problem} in {}\n\
               Prepare them again with the launcher, or: horizon-prepare --prepare",
              shown.display()
 --- a/crates/horizon-client/src/ui_theme.rs
@@ -241,21 +241,21 @@
      let block = size * 1.45 + small * 0.6 + small * 1.5;
      let top = (ui.h - block) / 2.0;
 -    ui.text_centered(Face::SemiBold, size, ui.w / 2.0, top, BOOT_TEXT, "Horizon");
-+    ui.text_centered(Face::SemiBold, size, ui.w / 2.0, top, BOOT_TEXT, "NCLR");
++    ui.text_centered(Face::SemiBold, size, ui.w / 2.0, top, BOOT_TEXT, "KTAN Launcher");
      ui.text_centered(
          Face::Mono,
 @@ -781,5 +781,5 @@
          top + size * 1.45 + small * 0.6,
          BOOT_LOG,
 -        "Rust based minecraft client",
-+        "NativeCraft Launcher",
++        "KTAN Launcher",
      );
      ui.finish();
 @@ -799,5 +799,6 @@
      let mut drawn = 0;
      'lines: for text in logs.iter().rev() {
 -        let chunks = wrapping_lines(&ui, Face::Mono, size, text, max_w);
-+        let display = text.replace("Horizon:", "NCLR:").replace("Horizon ", "NCLR ");
++        let display = text.replace("Horizon:", "KTAN Launcher:").replace("Horizon ", "KTAN Launcher ");
 +        let chunks = wrapping_lines(&ui, Face::Mono, size, &display, max_w);
          for chunk in chunks.iter().rev() {
              if drawn == max_rows {
@@ -265,14 +265,14 @@
              atlas: "minecraft:gui".into(),
              sprite: MARK_SPRITE.into(),
 -            fallback: "H".into(),
-+            fallback: "NCLR".into(),
++            fallback: "KTAN Launcher".into(),
          }),
          ..Style::default()
 @@ -313,5 +313,5 @@
      fn every_chat_line_starts_with_the_dim_tag_and_the_mark_sprite() {
          let line = chat(english(|| started(None)));
 -        assert_eq!(line.plain(), "[H] Profiling the client and server. [Stop]");
-+        assert_eq!(line.plain(), "[NCLR] Profiling the client and server. [Stop]");
++        assert_eq!(line.plain(), "[KTAN Launcher] Profiling the client and server. [Stop]");
          assert_eq!(span(&line, "[").style.color, Some(DARK_GRAY));
          assert_eq!(span(&line, "] ").style.color, Some(DARK_GRAY));
 @@ -332,7 +332,7 @@
@@ -281,58 +281,58 @@
 -        assert_eq!(both.plain(), "[H] Profiling the client and server. [Stop]");
 -        assert_eq!(client.plain(), "[H] Profiling the client. [Stop]");
 -        assert_eq!(server.plain(), "[H] Profiling the server. [Stop]");
-+        assert_eq!(both.plain(), "[NCLR] Profiling the client and server. [Stop]");
-+        assert_eq!(client.plain(), "[NCLR] Profiling the client. [Stop]");
-+        assert_eq!(server.plain(), "[NCLR] Profiling the server. [Stop]");
++        assert_eq!(both.plain(), "[KTAN Launcher] Profiling the client and server. [Stop]");
++        assert_eq!(client.plain(), "[KTAN Launcher] Profiling the client. [Stop]");
++        assert_eq!(server.plain(), "[KTAN Launcher] Profiling the server. [Stop]");
          let stop = span(&both, "[Stop]");
          assert_eq!(stop.style.color, Some(GOLD));
 @@ -355,16 +355,16 @@
          assert_eq!(
              line(&[Server, Client], Some(41.6)).plain(),
 -            "[H] Profiling the client and server for 42 s. [Stop]"
-+            "[NCLR] Profiling the client and server for 42 s. [Stop]"
++            "[KTAN Launcher] Profiling the client and server for 42 s. [Stop]"
          );
          assert_eq!(
              line(&[Client], Some(3.0)).plain(),
 -            "[H] Profiling the client for 3 s. [Stop]"
-+            "[NCLR] Profiling the client for 3 s. [Stop]"
++            "[KTAN Launcher] Profiling the client for 3 s. [Stop]"
          );
          assert_eq!(
              line(&[Server], Some(3.0)).plain(),
 -            "[H] Profiling the server for 3 s. [Stop]"
-+            "[NCLR] Profiling the server for 3 s. [Stop]"
++            "[KTAN Launcher] Profiling the server for 3 s. [Stop]"
          );
          let idle = line(&[], None);
 -        assert_eq!(idle.plain(), "[H] Not profiling. [Start]");
-+        assert_eq!(idle.plain(), "[NCLR] Not profiling. [Start]");
++        assert_eq!(idle.plain(), "[KTAN Launcher] Not profiling. [Start]");
          assert_eq!(click(&idle, "[Start]"), &run("/profiler start"));
      }
 @@ -382,5 +382,5 @@
          assert_eq!(
              line.plain(),
 -            "[H] Profile saved (42 s). [Open] [Share] [Folder]"
-+            "[NCLR] Profile saved (42 s). [Open] [Share] [Folder]"
++            "[KTAN Launcher] Profile saved (42 s). [Open] [Share] [Folder]"
          );
          assert_eq!(
 @@ -407,5 +407,5 @@
          assert!(line.spans.iter().all(|s| s.style.underlined.is_none()));
          let bare = chat(english(|| saved(42.0, &file(), "x", false)));
 -        assert_eq!(bare.plain(), "[H] Profile saved (42 s). [Folder]");
-+        assert_eq!(bare.plain(), "[NCLR] Profile saved (42 s). [Folder]");
++        assert_eq!(bare.plain(), "[KTAN Launcher] Profile saved (42 s). [Folder]");
      }
 
 @@ -416,5 +416,5 @@
          assert_eq!(
              line.plain(),
 -            "[H] Shared: playhorizon.dev/perf/c/55bwef5st6 [Copy]"
-+            "[NCLR] Shared: playhorizon.dev/perf/c/55bwef5st6 [Copy]"
++            "[KTAN Launcher] Shared: playhorizon.dev/perf/c/55bwef5st6 [Copy]"
          );
          let link = span(&line, "playhorizon.dev/perf/c/55bwef5st6");
 @@ -440,5 +440,5 @@
          assert_eq!(
              line.plain(),
 -            "[H] Could not share the profile: no network. [Retry]"
-+            "[NCLR] Could not share the profile: no network. [Retry]"
++            "[KTAN Launcher] Could not share the profile: no network. [Retry]"
          );
          assert_eq!(
 @@ -456,13 +456,13 @@
@@ -340,31 +340,31 @@
              [
 -                (error("boom"), "[H] Profiler: boom"),
 -                (not_found("old"), "[H] No saved profile named old."),
-+                (error("boom"), "[NCLR] Profiler: boom"),
-+                (not_found("old"), "[NCLR] No saved profile named old."),
++                (error("boom"), "[KTAN Launcher] Profiler: boom"),
++                (not_found("old"), "[KTAN Launcher] No saved profile named old."),
                  (
                      unavailable(),
 -                    "[H] Opening and sharing profiles is not available in this build.",
-+                    "[NCLR] Opening and sharing profiles is not available in this build.",
++                    "[KTAN Launcher] Opening and sharing profiles is not available in this build.",
                  ),
                  (
                      open_failed("no browser", &file(), "p"),
 -                    "[H] Could not open the profile: no browser. [Folder]",
-+                    "[NCLR] Could not open the profile: no browser. [Folder]",
++                    "[KTAN Launcher] Could not open the profile: no browser. [Folder]",
                  ),
              ]
 @@ -483,5 +483,5 @@
          assert_eq!(
              line.plain(),
 -            "[H] Profiling the client only: a server profile needs operator level 4"
-+            "[NCLR] Profiling the client only: a server profile needs operator level 4"
++            "[KTAN Launcher] Profiling the client only: a server profile needs operator level 4"
          );
          assert_eq!(line.spans[3].style.color, Some(YELLOW));
 @@ -493,5 +493,5 @@
          assert_eq!(
              line.plain(),
 -            "[H] No profile saved in this session yet. [Start]"
-+            "[NCLR] No profile saved in this session yet. [Start]"
++            "[KTAN Launcher] No profile saved in this session yet. [Start]"
          );
          assert_eq!(click(&line, "[Start]"), &run("/profiler start"));
 --- a/crates/horizon-client/src/game/interface/pad_menu/mods_list_keyboard_tests.rs
@@ -373,12 +373,12 @@
          assert!(game.key_focus_key(&NoEventLoop, KeyCode::ArrowDown));
          assert_eq!(game.pad.menu.focus.map(|f| f.rect), Some(rows[1].rect));
 -        assert_eq!(shown(game).as_deref(), Some("Minecraft"));
-+        assert_eq!(shown(game).as_deref(), Some("NCLR"));
++        assert_eq!(shown(game).as_deref(), Some("Minecraft"));
 
          draw(game, 2);
          assert!(game.key_focus_key(&NoEventLoop, KeyCode::ArrowUp));
 -        assert_eq!(shown(game).as_deref(), Some("Horizon"));
-+        assert_eq!(shown(game).as_deref(), Some("Minecraft"));
++        assert_eq!(shown(game).as_deref(), Some("KTAN Launcher"));
      });
  }
 --- a/crates/horizon-client-render/src/mods_screen.rs
@@ -387,20 +387,20 @@
          Self {
              id: "horizon".into(),
 -            name: "Horizon".into(),
-+            name: "NCLR".into(),
++            name: "KTAN Launcher".into(),
              version: horizon_core::release::VERSION.into(),
              authors: "Ludovic Marie and the Horizon contributors".into(),
 @@ -1295,10 +1295,10 @@
          let mut screen =
              ModsScreen::new(427, 240, false, &mods(&[installed("zoom", "Zoom", None)]));
 -        assert_eq!(names(&screen), ["Horizon", "Minecraft", "Zoom"]);
-+        assert_eq!(names(&screen), ["Minecraft", "NCLR", "Zoom"]);
++        assert_eq!(names(&screen), ["KTAN Launcher", "Minecraft", "Zoom"]);
          // The sort button reverses the order.
          let (action, sound) =
              screen.click(&m, centre(screen.geo().sort).0, centre(screen.geo().sort).1);
          assert_eq!((action, sound), (Action::None, true));
 -        assert_eq!(names(&screen), ["Zoom", "Minecraft", "Horizon"]);
-+        assert_eq!(names(&screen), ["Zoom", "NCLR", "Minecraft"]);
++        assert_eq!(names(&screen), ["Zoom", "Minecraft", "KTAN Launcher"]);
          // The search keeps the names that contain it, in any case.
          let (x, y) = centre(screen.geo().search);
 @@ -1554,18 +1554,18 @@
@@ -412,7 +412,7 @@
          let mut screen = ModsScreen::new(427, 240, false, &mods(&list));
          screen.step(1);
 -        assert_eq!(screen.current().map(|e| e.name.as_str()), Some("Horizon"));
-+        assert_eq!(screen.current().map(|e| e.name.as_str()), Some("Minecraft"));
++        assert_eq!(screen.current().map(|e| e.name.as_str()), Some("KTAN Launcher"));
          for _ in 0..21 {
              screen.step(1);
          }
@@ -424,7 +424,7 @@
 +        assert_eq!(screen.current().map(|e| e.name.as_str()), Some("Test Mod 19"));
          screen.step(-30);
 -        assert_eq!(screen.current().map(|e| e.name.as_str()), Some("Horizon"));
-+        assert_eq!(screen.current().map(|e| e.name.as_str()), Some("Minecraft"));
++        assert_eq!(screen.current().map(|e| e.name.as_str()), Some("KTAN Launcher"));
          assert_eq!(screen.list.amount, 0.0);
      }
 @@ -1598,5 +1598,5 @@
@@ -438,12 +438,12 @@
          let rows = drawn_rows(&screen, &m, 1);
          let first_six = [
 -            "Horizon",
++            "KTAN Launcher",
              "Minecraft",
 -            "Mod 00",
 -            "Mod 01",
 -            "Mod 02",
 -            "Mod 03",
-+            "NCLR",
 +            "Test Mod 00",
 +            "Test Mod 01",
 +            "Test Mod 02",
@@ -490,7 +490,7 @@
          let screen = ModsScreen::new(427, 240, false, &ModList::default());
          let rows = drawn_rows(&screen, &m, 1);
 -        assert_eq!(row_names(&rows), ["Horizon", "Minecraft"]);
-+        assert_eq!(row_names(&rows), ["Minecraft", "NCLR"]);
++        assert_eq!(row_names(&rows), ["KTAN Launcher", "Minecraft"]);
          assert!(crate::widgets::last_scroll_areas().is_empty());
      }
 @@ -1664,5 +1664,5 @@
@@ -527,7 +527,7 @@
  // game-module-cfg: feature = "horizon-extras"
 -//! Horizon's mark on the branded loading overlay, where vanilla draws Mojang's logo.
 -
-+//! NCLR uses its atlas icon by default. Keep five fills for mod blend modes.
++//! KTAN Launcher uses its atlas icon by default. Keep five fills for mod blend modes.
  use horizon_client::level_loading::{LogoFill, logo_layout};
  use mod_api::LoadingOverlayStyle;
 

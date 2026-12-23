@@ -49,7 +49,7 @@ index cbaaf5c..b878ffa 100644
 +        // A plain left click must be PICKUP. Record both modifier words and the
 +        // keys backing them so a stuck Shift can be traced to its source.
 +        log::info!(
-+            "Horizon: inventory press right={right} slot={slot:?} outside={outside} \
++            "KTAN Launcher: inventory press right={right} slot={slot:?} outside={outside} \
 +             shift={shift} input={input:?} modifiers={:?} touchpad_modifiers={:?} \
 +             physical_shift={} touchpad_shift={} carried={}",
 +            self.modifiers,
@@ -109,7 +109,7 @@ index 799d59b..e0838aa 100644
 +        // engine log; the inventory press logs the words each click reads.
 +        if self.modifiers.shift_key() || state.shift_key() {
 +            log::info!(
-+                "Horizon: Shift modifier {} -> {} (modifiers={state:?})",
++                "KTAN Launcher: Shift modifier {} -> {} (modifiers={state:?})",
 +                self.modifiers.shift_key(),
 +                state.shift_key(),
 +            );

@@ -2271,7 +2271,7 @@ index 77319c946c92e053692bc6d8a47191fc96e25721..4fc1121778f3b5ea7b5d032a321db9b0
  /// (`ClientCommonPacketListenerImpl.createDisconnectionInfo`); a stream the server closed ends
  /// with `disconnect.endOfStream` (`Connection.channelInactive`).
  fn connection_lost(e: horizon_protocol::Error, lang: &Language) -> Reason {
-+    if e.0.starts_with("NCLR protocol ") {
++    if e.0.starts_with("KTAN Launcher protocol ") {
 +        return Reason::keyed_arg("nclr.protocol.incompatible", lang, &e.0);
 +    }
      if e.is_timed_out() {
@@ -2412,7 +2412,7 @@ index 77319c946c92e053692bc6d8a47191fc96e25721..4fc1121778f3b5ea7b5d032a321db9b0
 +                        return Err(Reason::keyed_arg(
 +                            "nclr.protocol.incompatible",
 +                            lang,
-+                            &format!("NCLR protocol {wire} Play decode 0x{id:02x}"),
++                            &format!("KTAN Launcher protocol {wire} Play decode 0x{id:02x}"),
 +                        ));
 +                    }
                      if id == horizon_protocol::ids::play::clientbound::PLAYER_POSITION
@@ -3116,7 +3116,7 @@ index 3e01857cbbfc76539697ce97e2a4811e36a60552..2f7f166d99ec38b4039b8651fbce5248
 +                    ) =>
 +            {
 +                return Err(crate::Error::new(format!(
-+                    "NCLR protocol 770 Play decode 0x{id:02x}: invalid chunk layout ({} sections)",
++                    "KTAN Launcher protocol 770 Play decode 0x{id:02x}: invalid chunk layout ({} sections)",
 +                    self.chunk_shape.lock().unwrap().active
 +                )));
 +            }

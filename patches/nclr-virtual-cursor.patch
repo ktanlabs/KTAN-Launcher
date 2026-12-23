@@ -70,7 +70,7 @@ index 8f316ae..ef2e98e 100644
 -                std::env::var("NCLR_MENU_CURSOR_SIZE_POINTS").ok(),
 -            );
 +            let size = rect.map(|r| (r.w, r.h));
-+            eprintln!("Horizon: {sprite} sprite={size:?} points={cursor_points} ppp={pixels_per_point}");
++            eprintln!("KTAN Launcher: {sprite} sprite={size:?} points={cursor_points} ppp={pixels_per_point}");
          });
 -        // A sprite this small is the old 5x5 dot, not a pointer: treat it as
 -        // missing so the drawn arrow below is used instead.

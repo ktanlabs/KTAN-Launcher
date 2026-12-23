@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "KTAN Launcher";
+"NSMotionUsageDescription" = "Used to control the game camera with device rotation when the gyroscope is on.";
+"NSLocalNetworkUsageDescription" = "Used to find Minecraft games on the same network and to open your world to the local network.";

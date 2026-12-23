@@ -206,6 +206,30 @@ pub extern "C" fn horizon_ios_pointer_hidden() -> i32 {
     }
 }
 
+/// Only the full launcher has a window to return to.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_attach_launcher() {
+    #[cfg(target_os = "ios")]
+    horizon_client::entry::ios_launcher::attach();
+}
+
+/// Acknowledge only after the event loop has checked the title and drained rendering.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_launcher_parked() -> i32 {
+    #[cfg(target_os = "ios")]
+    { i32::from(horizon_client::entry::ios_launcher::parked()) }
+    #[cfg(not(target_os = "ios"))]
+    { 0 }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_resume_title() -> i32 {
+    #[cfg(target_os = "ios")]
+    { i32::from(horizon_client::entry::ios_launcher::resume()) }
+    #[cfg(not(target_os = "ios"))]
+    { 0 }
+}
+
 /// Read the startup checkpoint, or reset it before starting another session.
 #[unsafe(no_mangle)]
 pub extern "C" fn horizon_ios_boot_stage(reset: i32) -> u32 {
@@ -357,6 +381,15 @@ pub extern "C" fn horizon_ios_text_key(usage: u16, pressed: i32) {
     let _ = (usage, pressed);
 }
 
+/// Lifecycle state for pacing, independent of the key window and input capture.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_set_game_foreground(active: i32) {
+    #[cfg(target_os = "ios")]
+    horizon_client::entry::set_ios_game_foreground(active != 0);
+    #[cfg(not(target_os = "ios"))]
+    let _ = active;
+}
+
 /// UIKit knows when the last finger or pencil has left the display.
 #[unsafe(no_mangle)]
 pub extern "C" fn horizon_ios_set_touches_idle(idle: i32) {
@@ -407,19 +440,24 @@ pub extern "C" fn horizon_ios_text_commit(value: *const c_char) {
     let _ = value;
 }
 
-/// Keyboard edges and safe insets as fractions of the game view height.
+/// Vertical edges are fractions of view height, horizontal insets of view width.
 /// Equal edges clear the keyboard when it leaves the window.
 #[unsafe(no_mangle)]
-pub extern "C" fn horizon_ios_set_keyboard_frame(
+pub extern "C" fn horizon_ios_set_keyboard_layout(
     top: f64,
     bottom: f64,
     safe_top: f64,
     safe_bottom: f64,
+    safe_left: f64,
+    safe_right: f64,
 ) {
     #[cfg(target_os = "ios")]
-    horizon_client::chat::set_ios_keyboard_frame([top, bottom, safe_top, safe_bottom]);
+    horizon_client::chat::set_ios_keyboard_frame(
+        [top, bottom, safe_top, safe_bottom],
+        [safe_left, safe_right],
+    );
     #[cfg(not(target_os = "ios"))]
-    let _ = (top, bottom, safe_top, safe_bottom);
+    let _ = (top, bottom, safe_top, safe_bottom, safe_left, safe_right);
 }
 
 /// Hands the text-input view to the UIKit shell. While these hooks are
