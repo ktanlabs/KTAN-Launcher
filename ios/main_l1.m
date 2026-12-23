@@ -7,6 +7,7 @@
 #import "NCLRAccountSheets.h"
 #import "NCLRAuthSession.h"
 #import "NCLRTouchpad.h"
+#import "NCLRLocalization.h"
 #import "NCLRResourceDownloader.h"
 #import "NCLRDownloadCenter.h"
 #import "NCLRModCommunity.h"
