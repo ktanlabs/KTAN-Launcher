@@ -109,7 +109,7 @@
 @@ -485,6 +485,7 @@
          .name("resource-loader".into())
          .spawn(move || {
-             log::info!("Horizon: startup: resource loader thread started");
+             log::info!("KTAN Launcher: startup: resource loader thread started");
 +            let mut published_ui = false;
              let mut pack_error = None;
              let root =
@@ -125,7 +125,7 @@
 @@ -525,6 +527,19 @@
              );
              if let Err(error) = &result {
-                 log::error!("Horizon: startup resource load failed: {error}");
+                 log::error!("KTAN Launcher: startup resource load failed: {error}");
 +                // A failed content root can precede the first UI message.
 +                // Load only the vanilla error UI, never a world without its mods.
 +                if cfg!(target_os = "ios") && !published_ui && load_role.execution.is_client() {

@@ -246,7 +246,7 @@ diff --git a/crates/horizon-client/src/game/runtime/loading_screen.rs b/crates/h
 +        {
 +            game.game().apply_settings();
 +        }
-         log::warn!("Horizon: memory warning; releasing free heap pages");
+         log::warn!("KTAN Launcher: memory warning; releasing free heap pages");
          horizon_threads::release_everywhere();
      }
 diff --git a/crates/horizon-client/src/game/world/integrated.rs b/crates/horizon-client/src/game/world/integrated.rs

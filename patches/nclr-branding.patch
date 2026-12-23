@@ -50,7 +50,7 @@
          let attributes =
 -            horizon_client::window::with_icon(Window::default_attributes().with_title("Horizon"));
 +            horizon_client::window::with_icon(Window::default_attributes().with_title("KTAN Launcher"));
-         // NCLR: the home bar auto-hides; both system edges stay deferred, so a
+         // KTAN Launcher: the home bar auto-hides; both system edges stay deferred, so a
          // thumb at the bottom (or the top) reaches the game before the
 --- a/crates/horizon-client/src/game/runtime/no_resources.rs
 +++ b/crates/horizon-client/src/game/runtime/no_resources.rs
@@ -60,7 +60,7 @@
 -            horizon_client::window::with_icon(Window::default_attributes().with_title("Horizon"))
 +            horizon_client::window::with_icon(Window::default_attributes().with_title("KTAN Launcher"))
                  .with_inner_size(winit::dpi::LogicalSize::new(1040.0, 700.0));
-         // NCLR: the home bar auto-hides; both system edges stay deferred, so a
+         // KTAN Launcher: the home bar auto-hides; both system edges stay deferred, so a
 --- a/crates/horizon-client/src/game/runtime/split/windows.rs
 +++ b/crates/horizon-client/src/game/runtime/split/windows.rs
 @@ -474,7 +474,7 @@
@@ -212,7 +212,7 @@
          let attributes =
 -            horizon_client::window::with_icon(Window::default_attributes().with_title("Horizon"));
 +            horizon_client::window::with_icon(Window::default_attributes().with_title("KTAN Launcher"));
-         // NCLR: the home bar auto-hides; both system edges stay deferred, so a
+         // KTAN Launcher: the home bar auto-hides; both system edges stay deferred, so a
          // thumb at the bottom (or the top) reaches the game before the
 @@ -1252,5 +1252,5 @@
          let launcher = get.map_or(String::new(), |get| {

@@ -65,7 +65,7 @@ index 8f316ae..ef2e98e 100644
          LOGGED.call_once(|| {
 -            let sprite = atlas.sprites.get("nclr/menu_cursor").map(|r| (r.w, r.h));
 -            eprintln!(
--                "Horizon: menu cursor sprite={:?} points={:?} ppp={pixels_per_point}",
+-                "KTAN Launcher: menu cursor sprite={:?} points={:?} ppp={pixels_per_point}",
 -                sprite,
 -                std::env::var("NCLR_MENU_CURSOR_SIZE_POINTS").ok(),
 -            );

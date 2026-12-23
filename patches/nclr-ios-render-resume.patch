@@ -214,9 +214,9 @@ diff --git a/crates/horizon-client/src/game/runtime/resource_loader.rs b/crates/
 +++ b/crates/horizon-client/src/game/runtime/resource_loader.rs
 @@ -317,4 +317,7 @@
      let event_loop = EventLoop::new()?;
-     log::info!("Horizon: startup: event loop created; running the app");
+     log::info!("KTAN Launcher: startup: event loop created; running the app");
 +    #[cfg(target_os = "ios")]
 +    let result = event_loop.run_app(&mut super::loading_screen::ios_lifecycle::Guard::new(&mut app));
 +    #[cfg(not(target_os = "ios"))]
      let result = event_loop.run_app(&mut app);
-     log::info!("Horizon: startup: event loop returned");
+     log::info!("KTAN Launcher: startup: event loop returned");

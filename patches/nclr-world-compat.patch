@@ -59,7 +59,7 @@ diff --git a/crates/horizon-world/src/fluid_definitions.rs b/crates/horizon-worl
 -        value
 -    } else {
 -        log::warn!(
--            "Horizon: fluid_state_definitions missing; using the built-in vanilla fluids"
+-            "KTAN Launcher: fluid_state_definitions missing; using the built-in vanilla fluids"
 -        );
 -        synthesized = vanilla_fluid_definitions();
 -        &synthesized

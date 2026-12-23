@@ -162,7 +162,7 @@ diff --git a/crates/horizon-client/src/game/runtime/loading_screen.rs b/crates/h
 +            horizon_threads::release_everywhere();
              let rest_ready = self.rest_ready();
              log::info!(
-                 "Horizon: iOS loading {beat} title_drawn={} loaded={} rest_ready={rest_ready}",
+                 "KTAN Launcher: iOS loading {beat} title_drawn={} loaded={} rest_ready={rest_ready}",
 @@ -1010,6 +1024,14 @@
              game.exiting(event_loop);
          }

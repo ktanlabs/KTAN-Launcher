@@ -40,7 +40,7 @@
      let (packages, _loaded_code) = load(&native, &launch);
 +    #[cfg(target_os = "ios")]
 +    crate::entry::ios_menu_task(1);
-     log::info!("Horizon: startup: mods and wasm inventory loaded");
+     log::info!("KTAN Launcher: startup: mods and wasm inventory loaded");
      if !is_convert {
          crash::install(home.clone(), side);
 @@ -605,6 +627,8 @@
@@ -50,14 +50,14 @@
 +    #[cfg(target_os = "ios")]
 +    crate::entry::ios_menu_task(2);
      raise_open_file_limit();
-     log::info!("Horizon: startup: hooks installed; entering game::run_with");
+     log::info!("KTAN Launcher: startup: hooks installed; entering game::run_with");
      if let Err(error) = game::run_with(options, native, packages) {
 --- a/crates/horizon-client/src/game/runtime/resource_loader.rs
 +++ b/crates/horizon-client/src/game/runtime/resource_loader.rs
 @@ -288,6 +288,8 @@
          &progress,
      )?;
-     log::info!("Horizon: startup: resource loader spawned; creating the startup menu");
+     log::info!("KTAN Launcher: startup: resource loader spawned; creating the startup menu");
 +    #[cfg(target_os = "ios")]
 +    crate::entry::ios_menu_task(3);
      let menu = startup_menu::StartupMenu::new(&options, pack_error.as_deref())?;
@@ -99,7 +99,7 @@
 @@ -230,6 +230,8 @@
          ) {
              Ok(r) => {
-                 log::info!("Horizon: startup: boot renderer ready");
+                 log::info!("KTAN Launcher: startup: boot renderer ready");
 +                #[cfg(target_os = "ios")]
 +                crate::entry::ios_menu_task(7);
                  self.renderer = Some(r)

@@ -62,7 +62,7 @@
 --- a/crates/horizon-client/src/game/interface/startup_menu.rs
 +++ b/crates/horizon-client/src/game/interface/startup_menu.rs
 @@ -522,6 +522,9 @@
-                 "Horizon: startup: resource loader thread done (ok={})",
+                 "KTAN Launcher: startup: resource loader thread done (ok={})",
                  result.is_ok()
              );
 +            if let Err(error) = &result {

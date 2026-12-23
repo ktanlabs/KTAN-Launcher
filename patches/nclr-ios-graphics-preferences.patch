@@ -223,7 +223,7 @@ index 8cc32ed13e893b2d099ad8e49395a0612f6a1526..ea28a880cfb7f5aa1f0b47c4227fe975
 -            game.game().apply_settings();
 -        }
 +        horizon_threads::ios_memory::poll(true);
-         log::warn!("Horizon: memory warning; releasing free heap pages");
+         log::warn!("KTAN Launcher: memory warning; releasing free heap pages");
          horizon_threads::release_everywhere();
      }
 diff --git a/crates/horizon-client/src/game/runtime/loading_window.rs b/crates/horizon-client/src/game/runtime/loading_window.rs
@@ -309,7 +309,7 @@ index 2120aaa23fdea97669c78e64310288da6dffce81..561bd766475cecd692b6be7e77ee4c0e
  const LEVELS: [Budget; 4] = [NORMAL, SMALL, TIGHT, CRITICAL];
  static LEVEL: AtomicU8 = AtomicU8::new(0);
 @@ -81,22 +79,41 @@ pub fn start() {
-     eprintln!("Horizon: iOS terrain: physical={physical} limit={limit} available={available} MiB {:?}", budget());
+     eprintln!("KTAN Launcher: iOS terrain: physical={physical} limit={limit} available={available} MiB {:?}", budget());
  }
 
 -/// Called only by the event loop. Reapply simulation and terrain work limits on change.
@@ -350,7 +350,7 @@ index 2120aaa23fdea97669c78e64310288da6dffce81..561bd766475cecd692b6be7e77ee4c0e
 +        return;
      }
      LEVEL.store(new, Ordering::Relaxed);
-     eprintln!("Horizon: iOS terrain: available={available} MiB warning={warning} {:?}", budget());
+     eprintln!("KTAN Launcher: iOS terrain: available={available} MiB warning={warning} {:?}", budget());
 -    true
  }
 
