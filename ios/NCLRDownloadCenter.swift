@@ -2408,7 +2408,7 @@ private struct NCLRResourceRow: View {
         }
         if let downloads = resource.downloads {
             Label(downloadCount(downloads), systemImage: "arrow.down")
-                .accessibilityLabel(String(format: NCLRT("ui.downloaded.times"), String(describing: downloadCount(downloads)))
+                .accessibilityLabel(String(format: NCLRT("ui.downloaded.times"), String(describing: downloadCount(downloads))))
                 .fixedSize(horizontal: true, vertical: false)
         }
         if let installedText {
@@ -2594,7 +2594,7 @@ private struct NCLRResourceDetailView: View {
                             Text(author).font(.subheadline).foregroundStyle(.secondary)
                         }
                         if let downloads = details.resource.downloads {
-                            Label(String(format: NCLRT("ui.downloads.4"), String(describing: downloadCount(downloads)), systemImage: "arrow.down")
+                            Label(String(format: NCLRT("ui.downloads.4"), String(describing: downloadCount(downloads))), systemImage: "arrow.down")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
