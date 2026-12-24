@@ -1,5 +1,6 @@
 #import "NCLRLocalization.h"
 #import <dispatch/dispatch.h>
+#import <stdarg.h>
 
 NSString *const NCLRLanguageDidChangeNotification = @"NCLRLanguageDidChangeNotification";
 NSString *const NCLRLanguagePreferenceKey = @"NCLRLanguage";
