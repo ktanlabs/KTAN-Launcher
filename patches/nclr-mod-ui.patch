@@ -58,10 +58,11 @@
    "legacy_payload_projection": {
 --- a/crates/horizon-client/src/game/modding/native_data_import.rs
 +++ b/crates/horizon-client/src/game/modding/native_data_import.rs
-@@ -3,6 +3,51 @@
+@@ -3,6 +3,53 @@
  use mod_api::DataFileImport;
  
  impl Game<'_> {
++    #[allow(unsafe_code)]
 +    pub(super) fn native_glass_frame(&self, mod_id: &str, frame: &str) -> bool {
 +        if mod_api::content::crash::current_native_mod() != Some(mod_id)
 +            || self.mod_screen() != Some(mod_id) || frame.len() > 16384 || frame.is_empty() {
@@ -81,6 +82,7 @@
 +        }
 +    }
 +
++    #[allow(unsafe_code)]
 +    pub(super) fn present_mod_panel(&self, mod_id: &str, frame: &str) -> i32 {
 +        let Some(owner) = mod_api::content::crash::current_native_mod() else {
 +            return 0;
@@ -138,3 +140,16 @@
      /// Preview the held vanilla block on the current target using the supplied
      /// hit and real player rotation. No world writes or inventory consumption.
      #[access(WorldOnly)]
+--- a/crates/horizon-client/src/lib.rs
++++ b/crates/horizon-client/src/lib.rs
+@@ -1,6 +1,8 @@
+ //! Gameplay and startup, above the reusable client library.
+ // No `#![recursion_limit]` or other inner attribute horizon-mixins doesn't know here: the
+ // launcher's horizon-mixins then rejects every native mod targeting this crate (#8169).
+-#![forbid(unsafe_code)]
++// NCLR: the iOS mod UI FFI wrappers in native_data_import.rs opt in with
++// `#[allow(unsafe_code)]`; everything else still rejects unsafe code.
++#![deny(unsafe_code)]
+ extern crate self as horizon_client;
+ pub use horizon_client_lib::carrier_store;
+ pub use horizon_client_lib::*;
