@@ -5498,7 +5498,9 @@ static void NCLRFetchTexture(NSDictionary *entry, void (^completion)(UIImage *))
 
 static NSString *const NCLRSelectedAccountKey = @"NCLRSelectedAccount";
 static NSString *const NCLRAccountsKey = @"NCLRSavedOnlineAccounts";
-static NSString *const NCLRMicrosoftRequiredMessage = NCLRT(@"ui.please.first.log.in.to");
+static NSString *NCLRMicrosoftRequiredMessage(void) {
+    return NCLRT(@"ui.please.first.log.in.to");
+}
 
 static NSString *NCLRAccountID(NSString *type, NSString *identifier) {
     return [NSString stringWithFormat:@"%@:%@", type, identifier];
@@ -6707,7 +6709,7 @@ static void NCLRShowLauncher(NCLRDisplayCadence *cadence, CADisplayLink *link) {
     [launcher makeKeyAndVisible];
     game.hidden = YES;
     if (cadence.didReturn) cadence.didReturn();
-    NCLRLog(@"title parked: footprint=%.1fMB", NCLRLaunchMemoryNow().footprint_mb);
+    NCLRLog(@"game session dropped: footprint=%.1fMB", NCLRLaunchMemoryNow().footprint_mb);
 }
 
 static BOOL NCLRResumeTitle(UIWindow *launcher) {
@@ -6732,7 +6734,7 @@ static BOOL NCLRResumeTitle(UIWindow *launcher) {
     NCLRStartGameGyro(game.windowScene);
     cadence.display.paused = NO;
     CFRunLoopWakeUp(CFRunLoopGetMain());
-    NCLRLog(@"title resumed: footprint=%.1fMB", NCLRLaunchMemoryNow().footprint_mb);
+    NCLRLog(@"game restart requested: footprint=%.1fMB", NCLRLaunchMemoryNow().footprint_mb);
     return YES;
 }
 
@@ -7204,7 +7206,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
         return;
     }
     if (!microsoft && !([type isEqual:@"offline"] ? auth.canUseOfflineAccounts : auth.canUseAlternativeAccounts)) {
-        [self showAccountRequired:NCLRMicrosoftRequiredMessage];
+        [self showAccountRequired:NCLRMicrosoftRequiredMessage()];
         return;
     }
     NSDictionary *offlineProfile = [type isEqual:@"offline"] ? account : nil;
@@ -8171,7 +8173,7 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
 - (void)authorizeOffline:(BOOL)offline then:(void (^)(void))next {
     if (offline ? NCLRAuth.shared.canUseOfflineAccounts : NCLRAuth.shared.canUseAlternativeAccounts) { next(); return; }
     self.premiumContinuation = next;
-    [self showSheet:@"required" values:@{@"detail": NCLRMicrosoftRequiredMessage}];
+    [self showSheet:@"required" values:@{@"detail": NCLRMicrosoftRequiredMessage()}];
 }
 
 - (void)showMicrosoftLogin {
@@ -8822,7 +8824,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.mouseLookSensitivitySlider = [self sliderWithMinimum:0.5 maximum:10 value:preferences.mouseLookSensitivity
         label:NCLRT(@"ui.external.mouse.view.sensitivity.multiplier.1") action:@selector(mouseLookSensitivityChanged:)];
 
-    NSString *bundleVersion = [NSBundle mainBundle].infoDictionary[@"NCLRVersionName"] ?: @"V2.1.2";
+    NSString *bundleVersion = [NSBundle mainBundle].infoDictionary[@"NCLRVersionName"] ?: @"V2.1.3";
     __weak typeof(self) weakSelf = self;
     [self hostPage:@"settings" values:@{
         @"theme": theme, @"source": source, @"downloadConcurrency": downloadConcurrency, @"wasm": wasm, @"motion": motion,

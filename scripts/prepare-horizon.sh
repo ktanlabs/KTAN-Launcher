@@ -107,6 +107,14 @@ COMPAT_PATCH="$ROOT/patches/nclr-legacy-waterlogging.patch"
 compat_applied=false
 POINTER_PATCH="$ROOT/patches/nclr-menu-pointer.patch"
 CHAT_PATCH="$ROOT/patches/nclr-chat-keyboard.patch"
+SHADER_FLOW_PATCH="$ROOT/patches/nclr-shader-flow.patch"
+SHADER_ANGLE_PATCH="$ROOT/patches/nclr-shader-angle.patch"
+SHADER_DETAIL_PATCH="$ROOT/patches/nclr-shader-detail.patch"
+SHADER_STEADY_PATCH="$ROOT/patches/nclr-shader-steady.patch"
+SHADER_MOTION_PATCH="$ROOT/patches/nclr-shader-motion.patch"
+SHADER_STABILITY_PATCH="$ROOT/patches/nclr-shader-stability.patch"
+SHADER_CLARITY_PATCH="$ROOT/patches/nclr-shader-clarity.patch"
+REGLASS_PATCH="$ROOT/patches/nclr-reglass.patch"
 DELIVERY_PATCH="$ROOT/patches/nclr-frame-delivery.patch"
 ACTIVE_PACING_PATCH="$ROOT/patches/nclr-ios-active-pacing.patch"
 MODEL_PREVIEW_PATCH="$ROOT/patches/nclr-model-preview.patch"
@@ -116,7 +124,11 @@ YSM_LANGUAGE_PATCH="$ROOT/patches/nclr-ysm-language.patch"
 YSM_EFFECTS_PATCH="$ROOT/patches/nclr-ysm-effects.patch"
 YSM_PATCH="$ROOT/patches/nclr-ysm-animation.patch"
 ENTITY_SKINS_PATCH="$ROOT/patches/nclr-entity-skins.patch"
+RECIPE_VIEWER_PATCH="$ROOT/patches/nclr-recipe-viewer.patch"
 MOD_ACTIONS_PATCH="$ROOT/patches/nclr-mob-break-and-placement.patch"
+STRUCTURE_BOUNDS_PATCH="$ROOT/patches/nclr-structure-bounds-api.patch"
+CLIENT_SEED_PATCH="$ROOT/patches/nclr-client-seed-api.patch"
+SPAWN_CHUNK_RANGE_PATCH="$ROOT/patches/nclr-spawn-chunk-range-api.patch"
 PERFORMANCE_PATCH="$ROOT/patches/nclr-engine-performance.patch"
 RESOLUTION_RECOVERY_PATCH="$ROOT/patches/nclr-resolution-recovery.patch"
 REMOTE_MESH_PATCH="$ROOT/patches/nclr-remote-mesh.patch"
@@ -145,6 +157,7 @@ COMMAND_PATCH="$ROOT/patches/nclr-clicked-commands.patch"
 BOOK_PROMPT_PATCH="$ROOT/patches/nclr-book-prompt.patch"
 MENU_PROGRESS_PATCH="$ROOT/patches/nclr-menu-progress.patch"
 WORLD_COMPAT_PATCH="$ROOT/patches/nclr-world-compat.patch"
+RESTART_PATCH="$ROOT/patches/nclr-engine-restart.patch"
 RETURN_PATCH="$ROOT/patches/nclr-launcher-return.patch"
 # The animation module extends the skin registry added by ENTITY_SKINS_PATCH.
 ysm_applied=false
@@ -195,22 +208,91 @@ if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$PERFORMANCE_P
     performance_applied=true
 fi
 
-# The combined API patch extends the passenger wire contract.
-actions_applied=false
-if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$MOD_ACTIONS_PATCH" 2>/dev/null; then
-    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$PASSENGER_API_PATCH" "$MOD_ACTIONS_PATCH"
-    actions_applied=true
+# Each API overlay extends the same contract. Only the last one can be
+# reverse-checked independently. Verify its full prefix in scratch.
+UI_PATCH="$ROOT/patches/nclr-mod-ui.patch"
+api_chain=("$PASSENGER_API_PATCH" "$MOD_ACTIONS_PATCH" "$RECIPE_VIEWER_PATCH"
+           "$STRUCTURE_BOUNDS_PATCH" "$CLIENT_SEED_PATCH" "$SPAWN_CHUNK_RANGE_PATCH" "$UI_PATCH")
+api_count=0
+if [ "$fresh" = false ]; then
+    for ((i=${#api_chain[@]}-1; i>=1; i--)); do
+        if apply_horizon_patch --reverse --check "${api_chain[i]}" 2>/dev/null; then
+            api_count=$((i+1))
+            python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "${api_chain[@]:0:api_count}"
+            break
+        fi
+    done
 fi
+actions_applied=false
+if (( api_count >= 2 )); then actions_applied=true; fi
 
 # RETURN_PATCH extends the resume guard. Verify the pair in reverse order
 # in scratch so repeated preparations also recognize the original overlay.
 return_applied=false
-if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$RETURN_PATCH" 2>/dev/null; then
+restart_applied=false
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$RESTART_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$IOS_RENDER_RESUME_PATCH" "$RETURN_PATCH" "$RESTART_PATCH"
+    return_applied=true
+    restart_applied=true
+elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$RETURN_PATCH" 2>/dev/null; then
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$IOS_RENDER_RESUME_PATCH" "$RETURN_PATCH"
     return_applied=true
 fi
 
-# Delivery updates the present thread and the iOS cap calculation.
+# Independent shader and GUI overlays are checked on existing engine trees too.
+clarity_applied=false
+stability_applied=false
+motion_applied=false
+steady_applied=false
+detail_applied=false
+angle_applied=false
+flow_applied=false
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SHADER_FLOW_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$SHADER_CLARITY_PATCH" "$SHADER_STABILITY_PATCH" "$SHADER_MOTION_PATCH" "$SHADER_STEADY_PATCH" "$SHADER_DETAIL_PATCH" "$SHADER_ANGLE_PATCH" "$SHADER_FLOW_PATCH"
+    flow_applied=true
+    angle_applied=true
+    detail_applied=true
+    steady_applied=true
+    motion_applied=true
+    stability_applied=true
+    clarity_applied=true
+elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SHADER_ANGLE_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$SHADER_CLARITY_PATCH" "$SHADER_STABILITY_PATCH" "$SHADER_MOTION_PATCH" "$SHADER_STEADY_PATCH" "$SHADER_DETAIL_PATCH" "$SHADER_ANGLE_PATCH"
+    angle_applied=true
+    detail_applied=true
+    steady_applied=true
+    motion_applied=true
+    stability_applied=true
+    clarity_applied=true
+elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SHADER_DETAIL_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$SHADER_CLARITY_PATCH" "$SHADER_STABILITY_PATCH" "$SHADER_MOTION_PATCH" "$SHADER_STEADY_PATCH" "$SHADER_DETAIL_PATCH"
+    detail_applied=true
+    steady_applied=true
+    motion_applied=true
+    stability_applied=true
+    clarity_applied=true
+elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SHADER_STEADY_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$SHADER_CLARITY_PATCH" "$SHADER_STABILITY_PATCH" "$SHADER_MOTION_PATCH" "$SHADER_STEADY_PATCH"
+    steady_applied=true
+    motion_applied=true
+    stability_applied=true
+    clarity_applied=true
+elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SHADER_MOTION_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$SHADER_CLARITY_PATCH" "$SHADER_STABILITY_PATCH" "$SHADER_MOTION_PATCH"
+    motion_applied=true
+    stability_applied=true
+    clarity_applied=true
+elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SHADER_STABILITY_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$SHADER_CLARITY_PATCH" "$SHADER_STABILITY_PATCH"
+    stability_applied=true
+    clarity_applied=true
+elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SHADER_CLARITY_PATCH" 2>/dev/null; then
+    clarity_applied=true
+fi
+reglass_applied=false
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$REGLASS_PATCH" 2>/dev/null; then
+    reglass_applied=true
+fi
 delivery_applied=false
 if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$DELIVERY_PATCH" 2>/dev/null; then
     delivery_applied=true
@@ -222,7 +304,8 @@ fi
 check_current_overlays() {
     local overlay
     for overlay in "$PREVIEW_RENDER_PATCH" "$VISIBILITY_PATCH" "$TERRAIN_GUARDS_PATCH" "$PASSENGER_API_PATCH" "$FRAMEGEN_PATCH" "$GRAPHICS_PREFS_PATCH" "$IOS_RENDER_RESUME_PATCH" "$GAME_LOADING_PATCH" "$BRANDING_PATCH" "$TOAST_PATCH" "$COMMAND_PATCH" "$BOOK_PROMPT_PATCH" "$MENU_PROGRESS_PATCH" "$WORLD_COMPAT_PATCH" "$CHAT_SAFE_PATCH" "$REMOTE_MESH_PATCH" "$ENTITY_SKINS_PATCH"; do
-        if { [ "$performance_applied" = true ] && { [ "$overlay" = "$TERRAIN_GUARDS_PATCH" ] || [ "$overlay" = "$REMOTE_MESH_PATCH" ]; }; } ||
+        if { [ "$restart_applied" = true ] && { [ "$overlay" = "$PREVIEW_RENDER_PATCH" ] || [ "$overlay" = "$GRAPHICS_PREFS_PATCH" ]; }; } ||
+           { [ "$performance_applied" = true ] && { [ "$overlay" = "$TERRAIN_GUARDS_PATCH" ] || [ "$overlay" = "$REMOTE_MESH_PATCH" ]; }; } ||
            { [ "$overlay" = "$IOS_RENDER_RESUME_PATCH" ] && [ "$return_applied" = true ]; } ||
            { [ "$overlay" = "$PASSENGER_API_PATCH" ] && [ "$actions_applied" = true ]; } ||
            { [ "$overlay" = "$ENTITY_SKINS_PATCH" ] && [ "$ysm_applied" = true ]; } ||
@@ -234,14 +317,14 @@ check_current_overlays() {
     if [ "$performance_applied" = true ]; then
         set -- "$@" "$PERFORMANCE_PATCH"
     fi
-    if apply_horizon_patch --reverse --check "$RESOLUTION_RECOVERY_PATCH" 2>/dev/null; then
+    if [ "$motion_applied" = true ] || apply_horizon_patch --reverse --check "$RESOLUTION_RECOVERY_PATCH" 2>/dev/null; then
         set -- "$@" "$RESOLUTION_RECOVERY_PATCH"
     fi
     if [ "$return_applied" = true ]; then
         set -- "$@" "$RETURN_PATCH"
     fi
-    if [ "$actions_applied" = true ]; then
-        set -- "$@" "$MOD_ACTIONS_PATCH"
+    if (( api_count >= 2 )); then
+        set -- "$@" "${api_chain[@]:1:api_count-1}"
     fi
     if [ "$ysm_applied" = true ]; then
         set -- "$@" "$YSM_PATCH"
@@ -272,6 +355,33 @@ check_current_overlays() {
     fi
     if [ "$delivery_applied" = true ]; then
         set -- "$@" "$DELIVERY_PATCH"
+    fi
+    if [ "$reglass_applied" = true ]; then
+        set -- "$@" "$REGLASS_PATCH"
+    fi
+    if [ "$clarity_applied" = true ]; then
+        set -- "$@" "$SHADER_CLARITY_PATCH"
+    fi
+    if [ "$stability_applied" = true ]; then
+        set -- "$@" "$SHADER_STABILITY_PATCH"
+    fi
+    if [ "$motion_applied" = true ]; then
+        set -- "$@" "$SHADER_MOTION_PATCH"
+    fi
+    if [ "$steady_applied" = true ]; then
+        set -- "$@" "$SHADER_STEADY_PATCH"
+    fi
+    if [ "$detail_applied" = true ]; then
+        set -- "$@" "$SHADER_DETAIL_PATCH"
+    fi
+    if [ "$angle_applied" = true ]; then
+        set -- "$@" "$SHADER_ANGLE_PATCH"
+    fi
+    if [ "$flow_applied" = true ]; then
+        set -- "$@" "$SHADER_FLOW_PATCH"
+    fi
+    if [ "$restart_applied" = true ]; then
+        set -- "$@" "$RESTART_PATCH"
     fi
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$@"
 }
@@ -501,7 +611,7 @@ if [ "$animated_cursor_applied" = false ]; then
     apply_horizon_patch "$ANIMATED_CURSOR_PATCH"
 fi
 
-if ! apply_horizon_patch --reverse --check "$PREVIEW_RENDER_PATCH" 2>/dev/null; then
+if [ "$restart_applied" = false ] && ! apply_horizon_patch --reverse --check "$PREVIEW_RENDER_PATCH" 2>/dev/null; then
     apply_horizon_patch "$PREVIEW_RENDER_PATCH"
 fi
 
@@ -523,7 +633,7 @@ if [ "$delivery_applied" = false ] && ! apply_horizon_patch --reverse --check "$
     apply_horizon_patch "$FRAMEGEN_PATCH"
 fi
 
-if ! apply_horizon_patch --reverse --check "$GRAPHICS_PREFS_PATCH" 2>/dev/null; then
+if [ "$restart_applied" = false ] && ! apply_horizon_patch --reverse --check "$GRAPHICS_PREFS_PATCH" 2>/dev/null; then
     apply_horizon_patch "$GRAPHICS_PREFS_PATCH"
 fi
 
@@ -565,6 +675,9 @@ fi
 if [ "$actions_applied" = false ]; then
     apply_horizon_patch "$MOD_ACTIONS_PATCH"
 fi
+if (( api_count < 3 )); then
+    apply_horizon_patch "$RECIPE_VIEWER_PATCH"
+fi
 if [ "$ysm_applied" = false ]; then
     if ! apply_horizon_patch --reverse --check "$ENTITY_SKINS_PATCH" 2>/dev/null; then
         apply_horizon_patch "$ENTITY_SKINS_PATCH"
@@ -575,7 +688,7 @@ fi
 if [ "$performance_applied" = false ]; then
     apply_horizon_patch "$PERFORMANCE_PATCH"
 fi
-if ! apply_horizon_patch --reverse --check "$RESOLUTION_RECOVERY_PATCH" 2>/dev/null; then
+if [ "$motion_applied" = false ] && ! apply_horizon_patch --reverse --check "$RESOLUTION_RECOVERY_PATCH" 2>/dev/null; then
     apply_horizon_patch "$RESOLUTION_RECOVERY_PATCH"
 fi
 if ! apply_horizon_patch --reverse --check "$TOUCH_COORDS_PATCH" 2>/dev/null; then
@@ -605,6 +718,38 @@ fi
 if [ "$delivery_applied" = false ]; then
     apply_horizon_patch "$DELIVERY_PATCH"
 fi
+if [ "$reglass_applied" = false ]; then
+    apply_horizon_patch "$REGLASS_PATCH"
+fi
+if [ "$clarity_applied" = false ]; then
+    apply_horizon_patch "$SHADER_CLARITY_PATCH"
+fi
+if [ "$stability_applied" = false ]; then
+    apply_horizon_patch "$SHADER_STABILITY_PATCH"
+fi
+if [ "$motion_applied" = false ]; then
+    apply_horizon_patch "$SHADER_MOTION_PATCH"
+fi
+if [ "$steady_applied" = false ]; then
+    apply_horizon_patch "$SHADER_STEADY_PATCH"
+fi
+if [ "$detail_applied" = false ]; then
+    apply_horizon_patch "$SHADER_DETAIL_PATCH"
+fi
+if [ "$angle_applied" = false ]; then
+    apply_horizon_patch "$SHADER_ANGLE_PATCH"
+fi
+if [ "$flow_applied" = false ]; then
+    apply_horizon_patch "$SHADER_FLOW_PATCH"
+fi
+if [ "$restart_applied" = false ]; then
+    apply_horizon_patch "$RESTART_PATCH"
+fi
+for ((i=3; i<${#api_chain[@]}; i++)); do
+    if (( i >= api_count )); then
+        apply_horizon_patch "${api_chain[i]}"
+    fi
+done
 python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 
 # The two standalone source directories belong to the new protocol layer.
