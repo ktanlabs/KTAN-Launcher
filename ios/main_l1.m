@@ -10673,6 +10673,10 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 @property (nonatomic, strong) UISegmentedControl *movementControl;
 @property (nonatomic, strong) UISwitch *touchpadSprintSwitch;
 @property (nonatomic, strong) UISegmentedControl *interactionControl;
+@property (nonatomic, strong) UISwitch *tapHoldSwitch;
+@property (nonatomic, strong) UISlider *tapHoldDelaySlider;
+@property (nonatomic, strong) UISwitch *attackButtonSwitch;
+@property (nonatomic, strong) UISwitch *useButtonSwitch;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, UISlider *> *touchpadOpacitySliders;
 @property (nonatomic, strong) UISlider *touchSensitivitySlider;
 @property (nonatomic, assign) CGFloat savedTouchSensitivity;
@@ -10772,6 +10776,34 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     [touchCursorSwitch addTarget:self action:@selector(showTouchCursorChanged:)
                 forControlEvents:UIControlEventValueChanged];
 
+    // Tap and hold: when both Attack and Use are off in a crosshair layout,
+    // world taps and holds perform single and continuous actions. Stored in
+    // keymap.json.
+    NSDictionary *rawKeymap = NCLRReadRawKeymap();
+    self.tapHoldSwitch = [[UISwitch alloc] init];
+    id savedTapHold = rawKeymap[@"tapHold"];
+    self.tapHoldSwitch.on = [savedTapHold isKindOfClass:NSNumber.class] ? [savedTapHold boolValue] : YES;
+    self.tapHoldSwitch.accessibilityLabel = NCLRT(@"ui.tap.and.hold");
+    self.tapHoldSwitch.accessibilityIdentifier = @"nclr.touch.tapHold";
+    [self.tapHoldSwitch addTarget:self action:@selector(tapHoldChanged:) forControlEvents:UIControlEventValueChanged];
+    self.tapHoldDelaySlider = [[UISlider alloc] init];
+    self.tapHoldDelaySlider.minimumValue = 150;
+    self.tapHoldDelaySlider.maximumValue = 800;
+    self.tapHoldDelaySlider.value = NCLRKeymapNumber(@"tapHoldDelay", 350);
+    self.tapHoldDelaySlider.accessibilityLabel = NCLRT(@"ui.tap.hold.delay");
+    self.tapHoldDelaySlider.accessibilityIdentifier = @"nclr.touch.tapHoldDelay";
+    [self.tapHoldDelaySlider addTarget:self action:@selector(tapHoldDelayChanged:) forControlEvents:UIControlEventValueChanged];
+    self.attackButtonSwitch = [[UISwitch alloc] init];
+    self.attackButtonSwitch.on = ![NCLRKeymap.shared isHidden:@"attack"];
+    self.attackButtonSwitch.accessibilityLabel = NCLRT(@"ui.attack.button");
+    self.attackButtonSwitch.accessibilityIdentifier = @"nclr.touch.attackButton";
+    [self.attackButtonSwitch addTarget:self action:@selector(attackButtonChanged:) forControlEvents:UIControlEventValueChanged];
+    self.useButtonSwitch = [[UISwitch alloc] init];
+    self.useButtonSwitch.on = ![NCLRKeymap.shared isHidden:@"use"];
+    self.useButtonSwitch.accessibilityLabel = NCLRT(@"ui.use.button");
+    self.useButtonSwitch.accessibilityIdentifier = @"nclr.touch.useButton";
+    [self.useButtonSwitch addTarget:self action:@selector(useButtonChanged:) forControlEvents:UIControlEventValueChanged];
+
     __weak typeof(self) weakSelf = self;
     [self hostPage:@"touch" values:@{
         @"controller": self.controllerControl, @"movement": self.movementControl,
@@ -10785,11 +10817,39 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         @"virtualMouseSpeed": self.virtualMouseSpeedSlider,
         @"virtualMouseSpeedValue": [NSString stringWithFormat:@"%.2f×", self.virtualMouseSpeedSlider.value],
         @"accelerationSensitivityValue": [NSString stringWithFormat:@"%.2f", self.accelerationSensitivitySlider.value],
+        @"tapHold": self.tapHoldSwitch, @"tapHoldDelay": self.tapHoldDelaySlider,
+        @"tapHoldDelayValue": [NSString stringWithFormat:@"%ld ms", (long)lroundf(self.tapHoldDelaySlider.value)],
+        @"attackButton": self.attackButtonSwitch, @"useButton": self.useButtonSwitch,
     } action:^(NSString *action, NSDictionary *payload) {
         if ([action isEqual:@"edit"]) [weakSelf openLayoutEditor];
         if ([action isEqual:@"cursorLog"]) NCLRLog(@"cursor import: %@", payload[@"stage"]);
     }];
     [self loadController:NCLRActiveTouchController()];
+}
+
+- (void)tapHoldChanged:(UISwitch *)sender {
+    NCLRKeymapSetValue(@"tapHold", @(sender.isOn));
+}
+
+- (void)tapHoldDelayChanged:(UISlider *)sender {
+    NSInteger value = (NSInteger)lroundf(sender.value / 50.0f) * 50;
+    value = MAX(150, MIN(800, value));
+    sender.value = (float)value;
+    NCLRKeymapSetValue(@"tapHoldDelay", @(value));
+    sender.accessibilityValue = [NSString stringWithFormat:@"%ld ms", (long)value];
+    [self.pageContent updateValues:@{@"tapHoldDelayValue": sender.accessibilityValue}];
+}
+
+- (void)attackButtonChanged:(UISwitch *)sender {
+    NCLRKeymap *keymap = NCLRKeymap.shared;
+    [keymap setHidden:!sender.isOn forKey:@"attack"];
+    [keymap save];
+}
+
+- (void)useButtonChanged:(UISwitch *)sender {
+    NCLRKeymap *keymap = NCLRKeymap.shared;
+    [keymap setHidden:!sender.isOn forKey:@"use"];
+    [keymap save];
 }
 
 - (void)virtualMouseChanged:(UISwitch *)sender {
@@ -10825,7 +10885,17 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     if (self.controllerName) [self loadController:NCLRActiveTouchController()];
     self.accelerationSensitivitySlider.value = NCLRKeymapNumber(@"accelerationSensitivity", 0.0);
     self.accelerationSensitivitySlider.accessibilityValue = [NSString stringWithFormat:@"%.2f", self.accelerationSensitivitySlider.value];
-    [self.pageContent updateValues:@{@"accelerationSensitivityValue": self.accelerationSensitivitySlider.accessibilityValue}];
+    NSDictionary *rawKeymap = NCLRReadRawKeymap();
+    id savedTapHold = rawKeymap[@"tapHold"];
+    self.tapHoldSwitch.on = [savedTapHold isKindOfClass:NSNumber.class] ? [savedTapHold boolValue] : YES;
+    self.tapHoldDelaySlider.value = MAX(150, MIN(800, NCLRKeymapNumber(@"tapHoldDelay", 350)));
+    self.tapHoldDelaySlider.accessibilityValue = [NSString stringWithFormat:@"%ld ms", (long)lroundf(self.tapHoldDelaySlider.value)];
+    self.attackButtonSwitch.on = ![NCLRKeymap.shared isHidden:@"attack"];
+    self.useButtonSwitch.on = ![NCLRKeymap.shared isHidden:@"use"];
+    [self.pageContent updateValues:@{
+        @"accelerationSensitivityValue": self.accelerationSensitivitySlider.accessibilityValue,
+        @"tapHoldDelayValue": self.tapHoldDelaySlider.accessibilityValue,
+    }];
 }
 
 - (UISegmentedControl *)selectorWithItems:(NSArray<NSString *> *)items label:(NSString *)label action:(SEL)action {

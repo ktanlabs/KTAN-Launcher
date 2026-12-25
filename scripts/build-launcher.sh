@@ -135,6 +135,7 @@ sources = [
     root / "patches/nclr-animated-cursor.patch",
     root / "patches/nclr-keybinds-preview-render.patch",
     root / "patches/nclr-touch-coordinates.patch",
+    root / "patches/nclr-tap-and-hold.patch",
     root / "patches/nclr-joystick-safe-zone.patch",
     root / "patches/nclr-terrain-visibility.patch",
     root / "patches/nclr-terrain-guards.patch",

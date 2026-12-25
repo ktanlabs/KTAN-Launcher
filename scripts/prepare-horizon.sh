@@ -96,6 +96,7 @@ PROTOCOL_PATCH="$ROOT/patches/java-multiversion.patch"
 LAUNCH_PATCH="$ROOT/patches/nclr-ios-launch-diagnostics.patch"
 NAV_PATCH="$ROOT/patches/nclr-mob-navigation-mode.patch"
 TERRAIN_PATCH="$ROOT/patches/nclr-ios-terrain-memory.patch"
+TAP_PATCH="$ROOT/patches/nclr-tap-and-hold.patch"
 CONTROLS_PATCH="$ROOT/patches/nclr-custom-mob-controls.patch"
 PLACEMENT_PATCH="$ROOT/patches/nclr-placement-input.patch"
 TAG_PATCH="$ROOT/patches/nclr-block-tags.patch"
@@ -750,6 +751,11 @@ for ((i=3; i<${#api_chain[@]}; i++)); do
         apply_horizon_patch "${api_chain[i]}"
     fi
 done
+# Tap-and-hold crosshair interaction: with Attack and Use hidden, taps and
+# holds on the world act at the crosshair, as Minecraft Bedrock does.
+if ! apply_horizon_patch --reverse --check "$TAP_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$TAP_PATCH"
+fi
 python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 
 # The two standalone source directories belong to the new protocol layer.

@@ -1343,6 +1343,32 @@ private struct LauncherPage: View {
                 }
                 text(NCLRT("ui.the.pointer.movement.speed.in.1"), 11, .regular, "subdued")
             }
+            if model.values["attackButton"] != nil {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        text(NCLRT("ui.attack.button"), 14, .semibold, "ink").accessibilityHidden(true)
+                        Spacer()
+                        control("attackButton", intrinsic: true)
+                    }
+                    HStack {
+                        text(NCLRT("ui.use.button"), 14, .semibold, "ink").accessibilityHidden(true)
+                        Spacer()
+                        control("useButton", intrinsic: true)
+                    }
+                    HStack {
+                        text(NCLRT("ui.tap.and.hold"), 14, .semibold, "ink").accessibilityHidden(true)
+                        Spacer()
+                        control("tapHold", intrinsic: true)
+                    }
+                    text(NCLRT("ui.tap.and.hold.description"), 11, .regular, "subdued")
+                    HStack(spacing: 10) {
+                        control("tapHoldDelay", height: 44)
+                        text(model.text("tapHoldDelayValue"), 11, .semibold, "current")
+                            .frame(width: 56, alignment: .trailing)
+                    }
+                    text(NCLRT("ui.tap.hold.delay"), 11, .regular, "subdued").accessibilityHidden(true)
+                }
+            }
         }
     }
 

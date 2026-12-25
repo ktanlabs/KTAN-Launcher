@@ -1,6 +1,6 @@
 --- a/crates/horizon-client-render/src/touch.rs
 +++ b/crates/horizon-client-render/src/touch.rs
-@@ -482,8 +482,28 @@
+@@ -528,8 +528,28 @@
          }
      }
  
@@ -30,15 +30,15 @@
      }
  
      /// One touch event: finger `id` at `point` (0..1 of the surface), as it
-@@ -510,6 +530,7 @@
-             self.settings.attack_button_look && self.crosshair() && !self.inventory_mode;
+@@ -550,6 +570,7 @@
+         let aspect = self.aspect();
          let sneak_rect = self.placement(Control::Sneak).rect(aspect);
          let swipe = self.swipe_fingers.contains(&id);
 +        let hold_delay = self.tap_hold_delay();
          let Some((role, previous)) = self.fingers.get_mut(&id) else {
              return [0.0; 2];
          };
-@@ -522,7 +543,7 @@
+@@ -562,7 +583,7 @@
                  committed,
                  ..
              } => {
@@ -47,7 +47,7 @@
                      *committed = true;
                  }
                  *dragged |= ((point[0] - start[0]) * aspect).hypot(point[1] - start[1]) > DRAG_SLOP;
-@@ -582,7 +603,7 @@
+@@ -622,7 +643,7 @@
                  held_use,
                  ..
              } => {
@@ -56,7 +56,7 @@
                      self.tap_aim = Some(self.aim_at(start));
                      self.last_marker = Some((start, Instant::now()));
                      self.pending_tap = Some((self.aim_at(start), held_use));
-@@ -950,6 +971,7 @@
+@@ -1014,6 +1035,7 @@
              return state;
          }
          let mut hold = None;
@@ -64,7 +64,7 @@
          for (role, point) in self.fingers.values_mut() {
              if let Role::Look {
                  since,
-@@ -959,7 +981,7 @@
+@@ -1023,7 +1045,7 @@
                  ..
              } = role
              {
@@ -73,7 +73,7 @@
                      *committed = true;
                  }
                  if !*dragged || *committed {
-@@ -987,6 +1009,15 @@
+@@ -1051,6 +1073,15 @@
                  }
              }
          }
@@ -107,7 +107,7 @@
      /// In the crosshair schemes, dragging the attack button turns the camera.
      pub attack_button_look: bool,
      /// In the tap schemes, the use button shows while it would act on what
-@@ -404,6 +413,8 @@
+@@ -407,6 +416,8 @@
              sensitivity_vertical: 1.0,
              sprint_toggle: false,
              crosshair_gestures: false,
@@ -116,9 +116,9 @@
              attack_button_look: true,
              contextual_interact: false,
              dynamic_joystick: false,
-@@ -502,6 +513,12 @@
-         if let Some(dynamic) = json.get("dynamicJoystick").and_then(|v| v.as_bool()) {
-             self.dynamic_joystick = dynamic;
+@@ -475,6 +486,12 @@
+         if let Some(enabled) = json.get("experimentalPixelTouch").and_then(|v| v.as_bool()) {
+             self.experimental_pixel_touch = enabled;
          }
 +        if let Some(tap_hold) = json.get("tapHold").and_then(|v| v.as_bool()) {
 +            self.tap_and_hold = tap_hold;
@@ -126,10 +126,10 @@
 +        if let Some(delay) = json.get("tapHoldDelay").and_then(|v| v.as_f64()) {
 +            self.tap_hold_delay_ms = delay.round().clamp(150.0, 800.0) as u16;
 +        }
-         if let Some(left) = json.get("leftHanded").and_then(|v| v.as_bool()) {
-             self.left_handed = left;
+         if let Some(scale) = json.get("buttonSize").and_then(|v| v.as_f64()) {
+             self.button_scale = (scale as f32).clamp(0.5, 2.5);
          }
-@@ -828,6 +845,7 @@
+@@ -833,6 +850,7 @@
          self.circle_size = finite_or(self.circle_size, 32.0).clamp(16.0, 64.0);
          self.dynamic_area_x = finite_or(self.dynamic_area_x, 0.25).clamp(0.0, 1.0);
          self.dynamic_area_y = finite_or(self.dynamic_area_y, 1.0).clamp(0.0, 1.0);
@@ -137,7 +137,7 @@
      }
  
      /// Whether attack and use act on the crosshair rather than on a tap.
-@@ -1177,6 +1195,33 @@
+@@ -1189,6 +1207,33 @@
      }
  
      #[test]
@@ -173,14 +173,7 @@
          for row in s.layouts {
 --- a/crates/horizon-client-render/src/touch/touchpad.rs
 +++ b/crates/horizon-client-render/src/touch/touchpad.rs
-@@ -1,6 +1,5 @@
- //! NCLR's versioned iOS touchpad profile, shared by drawing and hit testing.
- use super::{Control, DOUBLE_TAP, DRAG_SLOP, HOLD_DELAY, Placement, TouchControls, layout};
--use super::layout::Settings;
- use crate::hud::{HudAtlas, HudBatch, Rect, rgba};
- use serde::Deserialize;
- use std::collections::{BTreeMap, HashSet};
-@@ -1043,6 +1042,14 @@
+@@ -1056,6 +1056,14 @@
                  let mut probe = layout::Settings::default();
                  probe.apply_launcher_keymap(&home.join("keymap.json"));
                  controls.settings.hitbox = probe.hitbox;
@@ -197,7 +190,7 @@
                  controls.settings.cursor_scale = probe.cursor_scale;
 --- a/crates/horizon-client-render/src/touch/tests/gestures.rs
 +++ b/crates/horizon-client-render/src/touch/tests/gestures.rs
-@@ -285,3 +285,121 @@
+@@ -314,3 +314,121 @@
      t.update(1, [0.6, 0.4], true, false);
      assert_eq!(t.pointer(), None);
  }
