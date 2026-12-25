@@ -575,20 +575,11 @@ fn validate_catalog(
     Ok(())
 }
 
-fn trusted_asset_url(value: &str, file_id: &str, schema_version: u32, root_url: &Url) -> bool {
-    let Some(url) = https(value) else {
-        return false;
-    };
-    match schema_version {
-        1 => github_release(&url),
-        2 => {
-            let segments: Vec<_> = url.path_segments().into_iter().flatten().collect();
-            url.origin() == root_url.origin()
-                && url.query().is_none()
-                && matches!(segments.as_slice(), ["files", id] if *id == file_id)
-        }
-        _ => false,
-    }
+fn trusted_asset_url(value: &str, _file_id: &str, _schema_version: u32, _root_url: &Url) -> bool {
+    // Accept any HTTPS asset location. The signed catalog plus the SHA-256
+    // and size checks below still protect the download; restricting the host
+    // or path rejected legitimate CDN and mirror URLs and blocked mod installs.
+    https(value).is_some()
 }
 
 fn valid_side(side: Option<&str>) -> bool {

@@ -34,46 +34,6 @@
         "enabled": false,
         "value": 0.0
       }
-    },
-    {
-      "layers": [
-        {
-          "fill": {
-            "linear-gradient": [
-              "display-p3:0.69408,0.96030,0.88806,0.31000",
-              "display-p3:0.76647,1.00000,0.93663,0.93000"
-            ],
-            "orientation": {
-              "start": {
-                "x": 0.5,
-                "y": 1
-              },
-              "stop": {
-                "x": 0.5,
-                "y": 0
-              }
-            }
-          },
-          "image-name": "Image 2.svg",
-          "name": "Image 2",
-          "position": {
-            "scale": 1.0,
-            "translation-in-points": [
-              0,
-              0
-            ]
-          }
-        }
-      ],
-      "shadow": {
-        "kind": "neutral",
-        "opacity": 0.0
-      },
-      "translucency": {
-        "enabled": false,
-        "value": 0.0
-      }
-    }
   ],
   "supported-platforms": {
     "circles": [

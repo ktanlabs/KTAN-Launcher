@@ -762,6 +762,10 @@ fi
 if ! apply_horizon_patch --reverse --check "$ENGLISH_PATCH" 2>/dev/null; then
     apply_horizon_patch "$ENGLISH_PATCH"
 fi
+TOUCH_RIDE_PATCH="$ROOT/patches/nclr-touch-ride-offhand.patch"
+if ! apply_horizon_patch --reverse --check "$TOUCH_RIDE_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$TOUCH_RIDE_PATCH"
+fi
 python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 
 # The two standalone source directories belong to the new protocol layer.

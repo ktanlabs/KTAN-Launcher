@@ -1,0 +1,37 @@
+--- a/crates/horizon-client/src/game/runtime/pixel_touch.rs
++++ b/crates/horizon-client/src/game/runtime/pixel_touch.rs
+@@ -55,6 +55,17 @@
+         if !self.touch.settings.experimental_pixel_touch {
+             return;
+         }
++        let main_id = self.held().map(|stack| (*stack.item).clone());
++        let off_id = self.offhand.as_ref().map(|stack| (*stack.item).clone());
++        let off_uses = off_id.as_ref().is_some_and(|id| {
++            id == "minecraft:shield"
++                || id.ends_with("firework_rocket")
++                || touch::item_uses_on_tap(id)
++        });
++        let main_mines = main_id.as_ref().is_some_and(|id| {
++            id.contains("pickaxe") || id.contains("shovel") || id.contains("_axe") || id.contains("hoe")
++        });
++        let riding = self.riding.is_some();
+         let (uses_item, projectile, scoped) = self.held().map_or((false, false, false), |stack| {
+             let id = &*stack.item;
+             (
+@@ -70,6 +81,7 @@
+                 id == "minecraft:spyglass",
+             )
+         });
++        let uses_item = uses_item || (off_uses && !main_mines) || riding;
+         let action = self.touch_context_action();
+         self.touch.context_use = action.is_some();
+         self.touch.context_label = action.map(|verb| horizon_client::lang::get(verb.caption()));
+@@ -144,7 +156,7 @@
+             state.triggers[0] = 0.0;
+             self.touch.latch_use();
+         }
+-        self.pixel_touch.attack_hold = self.touch.holding && !self.touch.holding_use;
++        self.pixel_touch.attack_hold = self.touch.holding && !self.touch.holding_use && self.riding.is_none();
+         if self.pixel_touch.attack_hold {
+             // The tick queues the initial mining press, so a cancellation
+             // before that tick cannot leave an attack click behind.
