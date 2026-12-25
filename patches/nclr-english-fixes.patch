@@ -1,0 +1,500 @@
+diff --git a/crates/horizon-client/assets/horizon/lang/en_us.json b/crates/horizon-client/assets/horizon/lang/en_us.json
+--- a/crates/horizon-client/assets/horizon/lang/en_us.json
++++ b/crates/horizon-client/assets/horizon/lang/en_us.json
+@@ -1462,5 +1462,34 @@
+   "horizon.options.sprint_button.about": "Hold the button to sprint, or press it once to start and again to stop.",
+   "horizon.options.hide_touch_controls": "Hide Touch Controls With Controller",
+   "horizon.options.hide_touch_controls.about": "Hide touch controls while using a controller. Touching the screen shows them again.",
+-  "horizon.touch.keyboard": "Keyboard"
++  "horizon.touch.keyboard": "Keyboard",
++  "nclr.direct.join": "Join with Invite Code",
++  "nclr.direct.code": "Six-Digit Invite Code",
++  "nclr.direct.host_note": "P2P direct only. Approved players can see your network address.",
++  "nclr.direct.guest_note": "P2P direct only. The host can see your network address.",
++  "nclr.direct.retry_note": "If a direct connection fails, switch networks or ask someone else to host.",
++  "nclr.direct.world_required": "Open a single-player world first",
++  "nclr.direct.request": "%s wants to join. Confirm it in the pause menu.",
++  "nclr.direct.invite_code": "Invite code",
++  "nclr.direct.connected": "Direct players",
++  "nclr.direct.copied": "Copied",
++  "nclr.direct.copy": "Copy Invite Code",
++  "nclr.direct.share": "Share",
++  "nclr.direct.close": "Close Room",
++  "nclr.direct.accept": "Accept",
++  "nclr.direct.decline": "Decline",
++  "nclr.direct.kick": "Kick",
++  "nclr.direct.cancel": "Cancel Connection",
++  "nclr.direct.next": "Next",
++  "nclr.direct.no_requests": "No join requests",
++  "nclr.direct.trust_note": "Only accept players you know. Joining players choose their own nickname.",
++  "nclr.direct.lan_note": "LAN is open. It stays open after you close the room.",
++  "nclr.direct.start": "Create Room",
++  "nclr.direct.back": "Back",
++  "nclr.direct.requester": "Requesting",
++  "nclr.direct.connecting": "Connecting",
++  "nclr.direct.room_creating": "Creating room",
++  "nclr.direct.signal_lost": "Signaling interrupted. Existing direct connections stay open.",
++  "nclr.joining_world": "Joining world",
++  "horizon.keybinds.touch_preview": "Show Key Mapping"
+ }
+diff --git a/crates/horizon-client/assets/horizon/lang/tr_tr.json b/crates/horizon-client/assets/horizon/lang/tr_tr.json
+--- a/crates/horizon-client/assets/horizon/lang/tr_tr.json
++++ b/crates/horizon-client/assets/horizon/lang/tr_tr.json
+@@ -992,5 +992,34 @@
+   "horizon.options.block_vibration": "Bedrock'tan dokunsal geri bildirim",
+   "horizon.options.impulse_triggers": "Darbeli tetikler",
+   "A tick when you break a block and a short buzz when you split a stack, as in Bedrock.": "Bir blok kırdığınızda Bedrock'taki gibi titrer ve bir yığını böldüğünüzde kısa bir titreşim olur.",
+-  "An Xbox One controller's triggers buzz with its handles.": "Xbox One kumandasının tetikleri tutamaçlarıyla birlikte titrer."
++  "An Xbox One controller's triggers buzz with its handles.": "Xbox One kumandasının tetikleri tutamaçlarıyla birlikte titrer.",
++  "nclr.direct.join": "Davet Koduyla Katıl",
++  "nclr.direct.code": "Altı Haneli Davet Kodu",
++  "nclr.direct.host_note": "Yalnızca P2P doğrudan bağlantı. Onaylanan oyuncular ağ adresinizi görebilir.",
++  "nclr.direct.guest_note": "Yalnızca P2P doğrudan bağlantı. Sunucu ağ adresinizi görebilir.",
++  "nclr.direct.retry_note": "Doğrudan bağlantı kurulamazsa ağınızı değiştirin veya başka birinin oda kurmasını isteyin.",
++  "nclr.direct.world_required": "Önce tek oyunculu bir dünyayı açın",
++  "nclr.direct.request": "%s katılmak istiyor. Duraklatma menüsünde onaylayın.",
++  "nclr.direct.invite_code": "Davet kodu",
++  "nclr.direct.connected": "Bağlı oyuncu",
++  "nclr.direct.copied": "Kopyalandı",
++  "nclr.direct.copy": "Davet Kodunu Kopyala",
++  "nclr.direct.share": "Paylaş",
++  "nclr.direct.close": "Odayı Kapat",
++  "nclr.direct.accept": "Onayla",
++  "nclr.direct.decline": "Reddet",
++  "nclr.direct.kick": "Çıkar",
++  "nclr.direct.cancel": "Bağlantıyı İptal Et",
++  "nclr.direct.next": "Sonraki",
++  "nclr.direct.no_requests": "Katılma isteği yok",
++  "nclr.direct.trust_note": "Yalnızca tanıdığınız oyuncuları onaylayın. Katılan oyuncular kendi adlarını seçer.",
++  "nclr.direct.lan_note": "LAN açık. Odayı kapattıktan sonra da açık kalır.",
++  "nclr.direct.start": "Oda Oluştur",
++  "nclr.direct.back": "Geri",
++  "nclr.direct.requester": "İstek gönderdi",
++  "nclr.direct.connecting": "Bağlanıyor",
++  "nclr.direct.room_creating": "Oda oluşturuluyor",
++  "nclr.direct.signal_lost": "Sinyalleşme kesildi. Mevcut doğrudan bağlantılar açık kalır.",
++  "nclr.joining_world": "Dünyaya katılınıyor",
++  "horizon.keybinds.touch_preview": "Tuş Eşlemesini Göster"
+ }
+diff --git a/crates/horizon-client/assets/horizon/lang/zh_cn.json b/crates/horizon-client/assets/horizon/lang/zh_cn.json
+--- a/crates/horizon-client/assets/horizon/lang/zh_cn.json
++++ b/crates/horizon-client/assets/horizon/lang/zh_cn.json
+@@ -1157,5 +1157,34 @@
+   "horizon.options.sprint_button.about": "按住按键疾跑，或按一下开启、再次按下关闭。",
+   "horizon.options.hide_touch_controls": "手柄模式下自动隐藏触控控件",
+   "horizon.options.hide_touch_controls.about": "使用手柄时隐藏触控控件，触摸屏幕时立即恢复。",
+-  "horizon.touch.keyboard": "键盘"
++  "horizon.touch.keyboard": "键盘",
++  "nclr.direct.join": "通过邀请码加入",
++  "nclr.direct.code": "六位邀请码",
++  "nclr.direct.host_note": "仅限 P2P 直连，获准加入的玩家可见你的网络地址",
++  "nclr.direct.guest_note": "仅限 P2P 直连，房主可见你的网络地址",
++  "nclr.direct.retry_note": "无法直连时请切换网络或尝试更换房主",
++  "nclr.direct.world_required": "请先打开单人世界",
++  "nclr.direct.request": "%s 申请加入，请在暂停菜单中确认",
++  "nclr.direct.invite_code": "邀请码",
++  "nclr.direct.connected": "直连人数",
++  "nclr.direct.copied": "已复制",
++  "nclr.direct.copy": "复制邀请码",
++  "nclr.direct.share": "分享",
++  "nclr.direct.close": "关闭房间",
++  "nclr.direct.accept": "同意",
++  "nclr.direct.decline": "拒绝",
++  "nclr.direct.kick": "踢出",
++  "nclr.direct.cancel": "取消连接",
++  "nclr.direct.next": "下一位",
++  "nclr.direct.no_requests": "暂无加入申请",
++  "nclr.direct.trust_note": "仅同意你认识的玩家。申请昵称由对方填写。",
++  "nclr.direct.lan_note": "当前已开放局域网，关闭房间后仍保持开放",
++  "nclr.direct.start": "创建房间",
++  "nclr.direct.back": "返回",
++  "nclr.direct.requester": "申请加入",
++  "nclr.direct.connecting": "连接中",
++  "nclr.direct.room_creating": "正在创建房间",
++  "nclr.direct.signal_lost": "信令中断，仅保留现有直连",
++  "nclr.joining_world": "正在加入世界",
++  "horizon.keybinds.touch_preview": "显示按键映射"
+ }
+diff --git a/crates/horizon-client/src/game/interface/screens.rs b/crates/horizon-client/src/game/interface/screens.rs
+--- a/crates/horizon-client/src/game/interface/screens.rs
++++ b/crates/horizon-client/src/game/interface/screens.rs
+@@ -564,7 +564,7 @@
+             // The icon has no label: name it for controller focus and the
+             // control socket's widget tree.
+             if i == FRIENDS_ICON {
+-                horizon_client::widgets::record(super::friends::TITLE, [x, y, 20.0, 20.0], active);
++                horizon_client::widgets::record(&super::friends::title(), [x, y, 20.0, 20.0], active);
+             }
+             ui::button(
+                 batch,
+diff --git a/crates/horizon-client/src/game/network/friends.rs b/crates/horizon-client/src/game/network/friends.rs
+--- a/crates/horizon-client/src/game/network/friends.rs
++++ b/crates/horizon-client/src/game/network/friends.rs
+@@ -6,10 +6,13 @@
+ use std::time::{Duration, Instant};
+ use winit::keyboard::KeyCode;
+ 
+-pub const TITLE: &str = "邀请好友联机";
++pub const TITLE: &str = "Play with Friends";
+ pub const HELP: &[&str] = &[];
+ pub fn title() -> String {
+-    TITLE.into()
++    crate::lang::get_or("horizon.friends.title", TITLE)
++}
++fn tr(key: &str, fallback: &str) -> String {
++    crate::lang::get_or(key, fallback)
+ }
+ pub(super) struct Sharing {
+     room: Room,
+@@ -32,7 +35,7 @@
+ }
+ struct Button {
+     rect: [f32; 4],
+-    text: &'static str,
++    text: String,
+     action: Action,
+ }
+ struct Layout {
+@@ -59,7 +62,7 @@
+             };
+             self.integrated
+                 .as_ref()
+-                .ok_or("请先打开单人世界")?
++                .ok_or_else(|| tr("nclr.direct.world_required", "Open a single-player world first"))?
+                 .call(move |g| g.publish_bound(settings, true))
+                 .ok_or(super::integrated::NO_ANSWER)??
+         };
+@@ -106,7 +109,7 @@
+             for (&id, player) in &state.members {
+                 if !s.announced.contains(&id) {
+                     s.announced.push(id);
+-                    requests.push(format!("{} 申请加入，请在暂停菜单中确认", player.name));
++                    requests.push(crate::lang::tr("nclr.direct.request", &[&player.name]));
+                 }
+             }
+             for message in requests {
+@@ -122,21 +125,27 @@
+                 9.,
+                 format!(
+                     "{} · {}",
+-                    TITLE,
++                    title(),
+                     self.level.name.chars().take(18).collect::<String>()
+                 ),
+             ),
+-            (25., "仅限 P2P 直连，获准加入的玩家可见你的网络地址".into()),
++            (
++                25.,
++                tr(
++                    "nclr.direct.host_note",
++                    "P2P direct only. Approved players can see your network address.",
++                ),
++            ),
+         ];
+         let mut buttons = Vec::new();
+-        let mut row = |y: f32, items: &[(&'static str, Action)]| {
++        let mut row = |y: f32, items: &[(String, Action)]| {
+             let n = items.len() as f32;
+             let size = ((width + 4.) / n).floor() - 4.;
+-            for (i, &(text, action)) in items.iter().enumerate() {
++            for (i, (text, action)) in items.iter().enumerate() {
+                 buttons.push(Button {
+                     rect: [x + i as f32 * (size + 4.), y, size, 20.],
+-                    text,
+-                    action,
++                    text: text.clone(),
++                    action: *action,
+                 })
+             }
+         };
+@@ -151,8 +160,10 @@
+             lines.push((
+                 42.,
+                 format!(
+-                    "邀请码  {}    ·    直连人数 {count}",
+-                    code.as_deref().unwrap_or("------")
++                    "{}  {}    ·    {} {count}",
++                    tr("nclr.direct.invite_code", "Invite code"),
++                    code.as_deref().unwrap_or("------"),
++                    tr("nclr.direct.connected", "Direct players"),
+                 ),
+             ));
+             let copied = s
+@@ -164,66 +175,91 @@
+                     &[
+                         (
+                             if copied {
+-                                "已复制"
++                                tr("nclr.direct.copied", "Copied")
+                             } else {
+-                                "复制邀请码"
++                                tr("nclr.direct.copy", "Copy Invite Code")
+                             },
+                             Action::Copy,
+                         ),
+-                        ("分享", Action::Share),
+-                        ("关闭房间", Action::Close),
++                        (tr("nclr.direct.share", "Share"), Action::Share),
++                        (tr("nclr.direct.close", "Close Room"), Action::Close),
+                     ],
+                 )
+             } else {
+-                row(57., &[("关闭房间", Action::Close)])
++                row(57., &[(tr("nclr.direct.close", "Close Room"), Action::Close)])
+             }
+             if !members.is_empty() {
+                 let page = s.page % members.len();
+                 let (&id, p) = members.iter().nth(page).unwrap();
++                let state = match p.state {
++                    "Requesting" => tr("nclr.direct.requester", "Requesting"),
++                    "Connecting" => tr("nclr.direct.connecting", "Connecting"),
++                    other => other.to_owned(),
++                };
+                 lines.push((
+                     86.,
+-                    format!("{}/{}   {} · {}", page + 1, members.len(), p.name, p.state),
++                    format!("{}/{}   {} · {}", page + 1, members.len(), p.name, state),
+                 ));
+                 let mut actions = vec![];
+-                if p.state == "申请加入" {
+-                    actions.push(("同意", Action::Accept(id)));
+-                    actions.push(("拒绝", Action::Remove(id)))
++                if p.state == "Requesting" {
++                    actions.push((tr("nclr.direct.accept", "Accept"), Action::Accept(id)));
++                    actions.push((tr("nclr.direct.decline", "Decline"), Action::Remove(id)))
+                 } else {
+                     actions.push((
+                         if p.connected {
+-                            "踢出"
++                            tr("nclr.direct.kick", "Kick")
+                         } else {
+-                            "取消连接"
++                            tr("nclr.direct.cancel", "Cancel Connection")
+                         },
+                         Action::Remove(id),
+                     ))
+                 }
+                 if members.len() > 1 {
+-                    actions.push(("下一位", Action::Next))
++                    actions.push((tr("nclr.direct.next", "Next"), Action::Next))
+                 }
+                 row(102., &actions);
+             } else {
+-                lines.push((88., "暂无加入申请".into()))
++                lines.push((88., tr("nclr.direct.no_requests", "No join requests")))
+             }
+             if !notice.is_empty() {
+-                lines.push((130., notice.into()))
++                let notice = match notice {
++                    "Creating room" => tr("nclr.direct.room_creating", "Creating room"),
++                    "Signaling interrupted. Existing direct connections stay open." => tr(
++                        "nclr.direct.signal_lost",
++                        "Signaling interrupted. Existing direct connections stay open.",
++                    ),
++                    other => other.to_owned(),
++                };
++                lines.push((130., notice))
+             }
+         } else {
+-            lines.push((49., "仅同意你认识的玩家。申请昵称由对方填写。".into()));
++            lines.push((
++                49.,
++                tr(
++                    "nclr.direct.trust_note",
++                    "Only accept players you know. Joining players choose their own nickname.",
++                ),
++            ));
+             if self.lan_port().is_some() {
+-                lines.push((62., "当前已开放局域网，关闭房间后仍保持开放".into()))
++                lines.push((
++                    62.,
++                    tr(
++                        "nclr.direct.lan_note",
++                        "LAN is open. It stays open after you close the room.",
++                    ),
++                ))
+             }
+-            row(81., &[("创建房间", Action::Start)]);
++            row(81., &[(tr("nclr.direct.start", "Create Room"), Action::Start)]);
+             lines.push((111., self.direct_notice.clone()));
+         }
+-        row(h - 26., &[("返回", Action::Done)]);
++        row(h - 26., &[(tr("nclr.direct.back", "Back"), Action::Done)]);
+         Layout { buttons, lines }
+     }
+     pub(super) fn draw_friends_screen(&mut self, batch: &mut HudBatch) {
+         self.tick_friends();
+         let (w, h) = (batch.width, batch.height);
+         let layout = self.direct_layout((w, h));
+-        widgets::begin_screen(|| widgets::ScreenInfo::new("friends", TITLE));
++        widgets::begin_screen(|| widgets::ScreenInfo::new("friends", title()));
+         ui::menu_background(batch, &self.gui.atlas, 0., 0., w, h, true);
+         self.draw_screen_phase(batch, horizon_client::screen_draw::RenderPhase::Background);
+         let atlas = &self.gui.atlas;
+@@ -244,7 +280,7 @@
+                 y,
+                 bw,
+                 bh,
+-                &Text::literal(b.text),
++                &Text::literal(b.text.as_str()),
+                 true,
+                 hover,
+             );
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -5391,15 +5391,13 @@
+         self.title.is_some() && !matches!(self.screen, Screen::DebugOptions | Screen::ConfirmLink)
+     }
+     #[cfg(target_os = "ios")]
+-    /// The L/R pair belongs to the touch virtual mouse: the screens a trade or a
+-    /// menu is worked on. A real mouse alone does not show the pair.
++    /// The L/R pair belongs to the touch virtual mouse and stays reachable on
++    /// every menu, options and dialogs included: holding L or R is what drags a
++    /// scrollbar or a slider while the other finger moves the pointer. A real
++    /// mouse alone does not show the pair.
+     #[cfg(target_os = "ios")]
+     fn ios_menu_pointer_buttons_shown(&self) -> bool {
+         self.ios_virtual_mouse_menu_active()
+-            && matches!(
+-                self.screen,
+-                Screen::Inventory | Screen::Creative | Screen::Paused | Screen::Chat
+-            )
+     }
+ 
+     /// Hands the pointer the pair the launcher's editor for the controller in
+diff --git a/crates/horizon-client/src/multiplayer.rs b/crates/horizon-client/src/multiplayer.rs
+--- a/crates/horizon-client/src/multiplayer.rs
++++ b/crates/horizon-client/src/multiplayer.rs
+@@ -903,7 +903,7 @@
+                 let saved = selected.is_some_and(|i| i < servers.len());
+                 let label = |key: &str, fallback: &str| crate::lang::get_or(key, fallback);
+                 vec![
+-                    b(x, h - 76.0, 308.0, "通过邀请码加入", true, 47),
++                    b(x, h - 76.0, 308.0, &crate::lang::get_or("nclr.direct.join", "Join with Invite Code"), true, 47),
+                     b(
+                         x,
+                         h - 52.0,
+@@ -1734,7 +1734,7 @@
+             } => {
+                 centered(
+                     batch,
+-                    &crate::lang::get_or("nclr.direct.join", "通过邀请码加入"),
++                    &crate::lang::get_or("nclr.direct.join", "Join with Invite Code"),
+                     20.0,
+                     u32::MAX,
+                 );
+@@ -1744,15 +1744,31 @@
+                     caret,
+                     focused_at,
+                     cursor,
+-                    &crate::lang::get_or("nclr.direct.code", "六位邀请码"),
++                    &crate::lang::get_or("nclr.direct.code", "Six-Digit Invite Code"),
+                     code,
+                     FRIEND_CODE,
+                     max,
+                     (53.0, 64.0),
+                     *focus == 0,
+                 );
+-                centered(batch, "仅限 P2P 直连，房主可见你的网络地址", 94.0, u32::MAX);
+-                centered(batch, "无法直连时请切换网络或尝试更换房主", 108.0, u32::MAX);
++                centered(
++                    batch,
++                    &crate::lang::get_or(
++                        "nclr.direct.guest_note",
++                        "P2P direct only. The host can see your network address.",
++                    ),
++                    94.0,
++                    u32::MAX,
++                );
++                centered(
++                    batch,
++                    &crate::lang::get_or(
++                        "nclr.direct.retry_note",
++                        "If a direct connection fails, switch networks or ask someone else to host.",
++                    ),
++                    108.0,
++                    u32::MAX,
++                );
+             }
+             Self::Disconnected {
+                 title,
+diff --git a/crates/horizon-client/src/net.rs b/crates/horizon-client/src/net.rs
+--- a/crates/horizon-client/src/net.rs
++++ b/crates/horizon-client/src/net.rs
+@@ -1033,7 +1033,7 @@
+         last = text.to_owned();
+         send.send(Event::Status(last.clone())).is_ok()
+     }).map_err(|e| Reason::plain(e.to_owned()))?;
+-    status(send, "正在加入世界");
++    status(send, &crate::lang::get_or("nclr.joining_world", "Joining world"));
+     Ok(("127.0.0.1".to_owned(), opened.port, opened.token))
+ }
+ 
+diff --git a/crates/horizon-client-render/src/options_ui.rs b/crates/horizon-client-render/src/options_ui.rs
+--- a/crates/horizon-client-render/src/options_ui.rs
++++ b/crates/horizon-client-render/src/options_ui.rs
+@@ -2582,7 +2582,7 @@
+             batch,
+             atlas,
+             rect,
+-            &Text::literal("显示按键映射"),
++            &Text::literal(crate::lang::get_or("horizon.keybinds.touch_preview", "Show Key Mapping")),
+             true,
+             hover,
+             false,
+@@ -3764,7 +3764,7 @@
+             return events;
+         }
+         if ui::scrollbar_thumb(top, bottom, content, self.scroll).is_some()
+-            && ui::hovered((x, y), self.scrollbar_x(size.0), top, 6.0, bottom - top)
++            && ui::hovered((x, y), self.scrollbar_x(size.0) - 5.0, top, 16.0, bottom - top)
+         {
+             self.scrollbar_drag_y = Some(y);
+             return events;
+@@ -10020,7 +10020,7 @@
+             &mut done_style,
+             &atlas,
+             rect,
+-            &Text::literal("显示按键映射"),
++            &Text::literal(crate::lang::get_or("horizon.keybinds.touch_preview", "Show Key Mapping")),
+             true,
+             false,
+             false,
+diff --git a/crates/horizon-client-render/src/pack_screen.rs b/crates/horizon-client-render/src/pack_screen.rs
+--- a/crates/horizon-client-render/src/pack_screen.rs
++++ b/crates/horizon-client-render/src/pack_screen.rs
+@@ -740,8 +740,8 @@
+             }
+             let l = &self.lists[side];
+             let scrolling = l.scrollable()
+-                && x >= l.scroll_bar_x() as f64
+-                && x <= (l.scroll_bar_x() + 6) as f64
++                && x >= (l.scroll_bar_x() - 5) as f64
++                && x <= (l.scroll_bar_x() + 11) as f64
+                 && y >= l.y as f64
+                 && y < l.bottom() as f64;
+             // updateScrolling: a press on the scroller holds it.
+@@ -1824,8 +1824,8 @@
+         if l.scrollable() {
+             // AbstractScrollArea.extractScrollbar: over the bar, the pointer
+             // points, or resizes while the bar is held.
+-            let over_bar = mouse.0 >= l.scroll_bar_x()
+-                && mouse.0 < l.scroll_bar_x() + 6
++            let over_bar = mouse.0 >= l.scroll_bar_x() - 5
++                && mouse.0 < l.scroll_bar_x() + 11
+                 && mouse.1 >= l.y
+                 && mouse.1 < l.bottom();
+             if over_bar {
+diff --git a/crates/horizon-client-render/src/ui.rs b/crates/horizon-client-render/src/ui.rs
+--- a/crates/horizon-client-render/src/ui.rs
++++ b/crates/horizon-client-render/src/ui.rs
+@@ -1157,7 +1157,7 @@
+         bottom: f32,
+         content: f32,
+     ) -> bool {
+-        let over = x >= bar_x && x <= bar_x + 6.0 && y >= top && y < bottom;
++        let over = x >= bar_x - 5.0 && x <= bar_x + 11.0 && y >= top && y < bottom;
+         self.held = (over && Self::max(top, bottom, content) > 0.0).then_some(y);
+         self.held.is_some()
+     }

@@ -97,6 +97,7 @@ LAUNCH_PATCH="$ROOT/patches/nclr-ios-launch-diagnostics.patch"
 NAV_PATCH="$ROOT/patches/nclr-mob-navigation-mode.patch"
 TERRAIN_PATCH="$ROOT/patches/nclr-ios-terrain-memory.patch"
 TAP_PATCH="$ROOT/patches/nclr-tap-and-hold.patch"
+ENGLISH_PATCH="$ROOT/patches/nclr-english-fixes.patch"
 CONTROLS_PATCH="$ROOT/patches/nclr-custom-mob-controls.patch"
 PLACEMENT_PATCH="$ROOT/patches/nclr-placement-input.patch"
 TAG_PATCH="$ROOT/patches/nclr-block-tags.patch"
@@ -755,6 +756,11 @@ done
 # holds on the world act at the crosshair, as Minecraft Bedrock does.
 if ! apply_horizon_patch --reverse --check "$TAP_PATCH" 2>/dev/null; then
     apply_horizon_patch "$TAP_PATCH"
+fi
+# English fallbacks, localized direct-multiplayer/settings labels and wider
+# scrollbar hit targets for the virtual mouse pointer.
+if ! apply_horizon_patch --reverse --check "$ENGLISH_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$ENGLISH_PATCH"
 fi
 python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 

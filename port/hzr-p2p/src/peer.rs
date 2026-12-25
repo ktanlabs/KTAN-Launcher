@@ -22,7 +22,7 @@ use webrtc::{
     },
 };
 const CHUNK: usize = 16384;
-const INVALID: &str = "连接认证信息无效";
+const INVALID: &str = "Connection credentials are invalid";
 pub struct Peer {
     pc: Arc<RTCPeerConnection>,
     channel: Arc<RTCDataChannel>,
@@ -82,7 +82,7 @@ impl Ice {
         paths.sort_by_key(|p| std::cmp::Reverse((p.reflexive, p.priority)));
         paths.truncate(32);
         if paths.is_empty() && !trickle {
-            return Err("没有可用网络地址，请检查网络和本地网络权限");
+            return Err("No usable network address. Check your network and local network permission.");
         }
         let ice = Self {
             paths,
@@ -286,7 +286,7 @@ impl Peer {
         let failed = if has_stun {
             DIRECT
         } else {
-            "未取得 STUN 地址且直连失败，请检查网络或更换房主"
+            "No STUN address and the direct connection failed. Check your network or try another host."
         };
         timeout(SEC * 20, async {
             while self.channel.ready_state() != RTCDataChannelState::Open {
@@ -308,11 +308,11 @@ impl Peer {
                 }
             }
             let path = if pair.remote.address.contains(':') {
-                "IPv6 直连"
+                "IPv6 direct"
             } else if pair.remote.typ == Kind::Host && pair.local.typ == Kind::Host {
-                "IPv4 直连"
+                "IPv4 direct"
             } else {
-                "IPv4 打洞"
+                "IPv4 hole punching"
             };
             let dc = self.channel.detach().await.map_err(|_| DIRECT)?;
             // Bind the sole negotiated stream to the approved WSS exchange before opening TCP.

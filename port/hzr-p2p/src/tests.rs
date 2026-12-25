@@ -155,11 +155,11 @@ fn exercise(server: Server, guest_server: Server, check_denial: bool) {
                 .expect("host did not confirm path");
                 eprintln!("selected {state}");
                 if server.force == Some("tcp") {
-                    assert_eq!(state, "TCP 直连");
+                    assert_eq!(state, "TCP direct");
                 } else if server.force == Some("quic") {
-                    assert_eq!(state, "QUIC 直连");
+                    assert_eq!(state, "QUIC direct");
                 } else if server.url.starts_with("ws:") && server.force.is_none() {
-                    assert_ne!(state, "QUIC 直连");
+                    assert_ne!(state, "QUIC direct");
                 }
                 assert!(
                     timeout(Duration::from_millis(50), game.accept())

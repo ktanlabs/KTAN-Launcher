@@ -27,9 +27,9 @@ pub use wire::Version;
 use wire::{Event, Failure, Ice, Id, Key, MAX, Request};
 type Result<T> = std::result::Result<T, &'static str>;
 const SEC: Duration = Duration::from_secs(1);
-const SIGNAL: &str = "信令服务不可用";
-const DIRECT: &str = "无法 P2P 直连，请切换网络或尝试更换房主";
-const GAME: &str = "游戏服务端连接失败";
+const SIGNAL: &str = "Signaling service unavailable";
+const DIRECT: &str = "P2P direct connection failed. Switch networks or try another host.";
+const GAME: &str = "Could not connect to the game server";
 fn runtime() -> &'static Runtime {
     static RT: OnceLock<Runtime> = OnceLock::new();
     RT.get_or_init(|| {
@@ -100,15 +100,15 @@ async fn next(ws: &mut Ws) -> Result<Event> {
 }
 fn reason(f: Failure) -> &'static str {
     match f {
-        Failure::Missing => "房间不存在或已过期",
-        Failure::Denied => "房主拒绝加入",
-        Failure::Closed => "房主已离开或房间已关闭",
-        Failure::Full => "房间已满",
-        Failure::Version => "游戏版本或必需模组不兼容",
-        Failure::Kicked => "已被移出房间",
-        Failure::Timeout => "等待确认超时",
-        Failure::Busy => "信令服务繁忙",
-        Failure::Invalid => "无效的联机请求",
+        Failure::Missing => "Room not found or expired",
+        Failure::Denied => "The host declined the request",
+        Failure::Closed => "The host left or closed the room",
+        Failure::Full => "The room is full",
+        Failure::Version => "Incompatible game version or required mods",
+        Failure::Kicked => "Removed from the room",
+        Failure::Timeout => "Timed out waiting for confirmation",
+        Failure::Busy => "Signaling service is busy",
+        Failure::Invalid => "Invalid multiplayer request",
     }
 }
 #[derive(Clone)]
@@ -141,13 +141,13 @@ impl Room {
     fn start(port: u16, version: Version, server: Server) -> Self {
         let (commands, rx) = mpsc::channel(16);
         let (tx, status) = watch::channel(Status {
-            notice: "正在创建房间",
+            notice: "Creating room",
             ..Default::default()
         });
         let mut stop = lifetime().subscribe();
         let task = runtime().spawn(async move {
             let err = tokio::select! {
-                _ = stop.changed() => "应用已进入后台，请重新创建房间",
+                _ = stop.changed() => "App moved to the background. Create the room again.",
                 result = host(port, version, server, rx, &tx) => result.err().unwrap_or(SIGNAL),
             };
             tx.send_modify(|s| {
@@ -208,10 +208,10 @@ async fn host(
         Ok(Event::Created{code})=>tx.send_modify(|s|{s.code=Some(code);s.notice=""}),
         Ok(Event::Pending{id,name})=>{
         if tx.borrow().members.len()>=7{out=Some(Request::Remove{id})}
-        else{tx.send_modify(|s|{s.members.insert(id,Player{name,state:"申请加入",connected:false});})}
+        else{tx.send_modify(|s|{s.members.insert(id,Player{name,state:"Requesting",connected:false});})}
         }
         Ok(Event::Begin{id,key,challenge,extensions})=>{
-            if !tx.borrow().members.get(&id).is_some_and(|p|p.state=="连接中") || active.contains_key(&id){continue}
+            if !tx.borrow().members.get(&id).is_some_and(|p|p.state=="Connecting") || active.contains_key(&id){continue}
             let (input,incoming)=mpsc::channel(16);
             inputs.insert(id,input);
             let updates=updates.clone();
@@ -223,7 +223,7 @@ async fn host(
         Ok(e @ Event::Offer{id,..}) if inputs.contains_key(&id)=>{let _=inputs[&id].try_send(e);}
         Ok(Event::Offer{id,key,ice})=>{
         if !tx.borrow().members.contains_key(&id){continue}
-        if !tx.borrow().members.get(&id).is_some_and(|p|p.state=="连接中")||active.contains_key(&id){return Err(SIGNAL)}
+        if !tx.borrow().members.get(&id).is_some_and(|p|p.state=="Connecting")||active.contains_key(&id){return Err(SIGNAL)}
         let updates=updates.clone();
         let task=tasks.spawn(async move{(id,accept(port,ice,key,server,id,updates).await)});
         active.insert(id,task);
@@ -238,8 +238,8 @@ async fn host(
         }
         }
         Some(command)=commands.recv()=>match command{
-        Request::Admit{id} if online && tx.borrow().members.get(&id).is_some_and(|p|p.state=="申请加入")=>{
-        tx.send_modify(|s|s.members.get_mut(&id).unwrap().state="连接中");
+        Request::Admit{id} if online && tx.borrow().members.get(&id).is_some_and(|p|p.state=="Requesting")=>{
+        tx.send_modify(|s|s.members.get_mut(&id).unwrap().state="Connecting");
         out=Some(Request::Admit{id});
         }
         Request::Remove{id}=>{remove=Some(id);out=Some(Request::Remove{id})}
@@ -276,7 +276,7 @@ async fn host(
                 return Err(SIGNAL);
             }
             tx.send_modify(|s| {
-                s.notice = "信令中断，仅保留现有直连";
+                s.notice = "Signaling interrupted. Existing direct connections stay open.";
                 s.code = None;
                 s.members.retain(|id, _| active.contains_key(id));
             });
@@ -322,9 +322,9 @@ pub fn join(
     mut progress: impl FnMut(&str) -> bool,
 ) -> Result<Tunnel> {
     if !is_code(code) {
-        return Err("请输入六位邀请码");
+        return Err("Enter a 6-digit invite code");
     }
-    let (status, mut rx) = watch::channel("正在查找房间");
+    let (status, mut rx) = watch::channel("Looking for room");
     runtime().block_on(async {
         let job = guest(code, name, version, SERVER, &status);
         tokio::pin!(job);
@@ -332,7 +332,7 @@ pub fn join(
         loop {
             tokio::select! {
             r=&mut job=>return r,
-            _=tick.tick()=>if !progress(&rx.borrow_and_update()){return Err("已取消")}
+            _=tick.tick()=>if !progress(&rx.borrow_and_update()){return Err("Cancelled")}
             }
         }
     })
@@ -362,21 +362,21 @@ async fn guest(
     let mut pending = None;
     let link = loop {
         tokio::select! {
-        _=stop.changed()=>return Err("应用进入后台"),
-        _=&mut deadline=>return Err("等待房主确认超时"),
+        _=stop.changed()=>return Err("App moved to the background"),
+        _=&mut deadline=>return Err("Timed out waiting for the host to confirm"),
         _=beat.tick()=>send(&mut ws,Request::Beat{}).await?,
         event=next(&mut ws)=>match event?{
-        Event::Waiting{}=>{status.send_replace("等待房主确认");}
+        Event::Waiting{}=>{status.send_replace("Waiting for host confirmation");}
         Event::Begin{id,key,challenge,extensions} if pending.is_none()=>{
-            status.send_replace("正在协商直连路径");
+            status.send_replace("Negotiating a direct path");
             let session=direct::Session{server,id,key,challenge,extensions:extensions.unwrap_or_default(),host:false};
             tokio::select!{
-                _=stop.changed()=>return Err("应用进入后台"),
+                _=stop.changed()=>return Err("App moved to the background"),
                 result=session.guest(&mut ws,&mut beat)=>break result?
             }
         }
         Event::Go{key,..} if pending.is_none()=>{
-        status.send_replace("正在建立点对点连接");
+        status.send_replace("Establishing a peer-to-peer connection");
         let (peer,ice)=timeout(SEC*12,peer::Peer::start(None,server,false)).await.map_err(|_|DIRECT)??;
         let stun=ice.paths.iter().any(|p|p.reflexive);
         send(&mut ws,Request::Offer{key,ice}).await?;
@@ -395,7 +395,7 @@ async fn guest(
         }
     };
 
-    status.send_replace("正在加入世界");
+    status.send_replace("Joining world");
     let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
         .await
         .map_err(|_| GAME)?;

@@ -89,6 +89,7 @@ sources = [
     root / "scripts/prepare-horizon.sh", root / "patches/nclr-engine-2da1c007.patch",
     root / "patches/nclr-ios-launch-diagnostics.patch",
     root / "patches/nclr-mob-navigation-mode.patch",
+    root / "patches/nclr-english-fixes.patch",
     root / "patches/nclr-ios-terrain-memory.patch",
     root / "patches/nclr-custom-mob-controls.patch",
     root / "patches/nclr-placement-input.patch",

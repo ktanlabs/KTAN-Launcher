@@ -134,9 +134,9 @@
 -                        &lang::get_or("menu.quit", "Quit Game"),
 +                        &if cfg!(target_os = "ios") {
 +                            if lang::code().starts_with("zh") {
-+                                "返回启动器".to_owned()
++                                "返回 KTAN 启动器".to_owned()
 +                            } else {
-+                                "Back to NCLR".to_owned()
++                                "Back to KTAN Launcher".to_owned()
 +                            }
 +                        } else {
 +                            lang::get_or("menu.quit", "Quit Game")

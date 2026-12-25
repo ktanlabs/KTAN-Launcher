@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -151,3 +151,19 @@ jobs:
             ${{ runner.temp }}/nclr-compat-before.log
             ${{ runner.temp }}/nclr-compat-after.log
           if-no-files-found: error
+      - name: Publish GitHub release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: V2.1.3-build-${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          version="${TAG%%-build-*}"
+          title="KTAN Launcher ${version} (build ${{ github.run_number }})"
+          notes="KTAN Launcher ${version}, built from ${GITHUB_SHA}."
+          notes="${notes}"$'\n\n'"- Unsigned IPA and build manifest are attached."$'\n'"- Workflow run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"$'\n\n'"Sign the IPA with your own certificate or a sideload tool before installing. Kurmadan önce IPA'yı kendi sertifikanızla veya bir yükleme aracıyla imzalayın."
+          gh release create "$TAG" dist-ktan/*.ipa dist-ktan/*.manifest.json \
+            --target "$GITHUB_SHA" \
+            --title "$title" \
+            --notes "$notes" \
+            --latest

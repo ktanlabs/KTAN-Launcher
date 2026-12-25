@@ -14,8 +14,8 @@ impl Link {
     fn label(&self) -> &'static str {
         match self {
             Self::Ice(_, _, _, path) => path,
-            Self::Quic(_) => "QUIC 直连",
-            Self::Tcp(_) => "TCP 直连",
+            Self::Quic(_) => "QUIC direct",
+            Self::Tcp(_) => "TCP direct",
         }
     }
     pub async fn bridge(self, tcp: TcpStream) -> Result<()> {
