@@ -967,6 +967,7 @@ private struct LauncherPage: View {
                     case "versions":
                         toolbarButton(NCLRT("ui.add.version.1"), symbol: "plus", action: "add")
                     case "touch":
+                        toolbarButton(NCLRT("ui.setup.wizard"), symbol: "questionmark.circle", action: "setup")
                         toolbarButton(NCLRT("ui.edit.section.1"), symbol: "slider.horizontal.3", action: "edit")
                     default:
                         toolbarButton(page == "mods" ? NCLRT("ui.import.module.1") : NCLRT("ui.import.1"),

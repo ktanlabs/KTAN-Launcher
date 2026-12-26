@@ -10666,6 +10666,876 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 }
 @end
 
+#pragma mark - First-run setup
+
+static NSString *const kNCLRFirstRunSetupCompleted = @"NCLRFirstRunSetupCompleted";
+
+typedef NS_ENUM(NSInteger, NCLRSetupChoice) {
+    NCLRSetupChoiceTouchpadJoystick = 0,
+    NCLRSetupChoiceTouchpadDpad,
+    NCLRSetupChoiceKeypad,
+    NCLRSetupChoiceVirtualMouse,
+    NCLRSetupChoiceExternalMouse,
+};
+
+static NSString *NCLRSetupTitle(NCLRSetupChoice choice) {
+    switch (choice) {
+        case NCLRSetupChoiceTouchpadDpad: return NCLRT(@"ui.setup.option.touchpadDpad.title");
+        case NCLRSetupChoiceKeypad: return NCLRT(@"ui.setup.option.keypad.title");
+        case NCLRSetupChoiceVirtualMouse: return NCLRT(@"ui.setup.option.mouse.title");
+        case NCLRSetupChoiceExternalMouse: return NCLRT(@"ui.setup.option.external.title");
+        default: return NCLRT(@"ui.setup.option.touchpadJoystick.title");
+    }
+}
+
+static NSString *NCLRSetupDetail(NCLRSetupChoice choice) {
+    switch (choice) {
+        case NCLRSetupChoiceTouchpadDpad: return NCLRT(@"ui.setup.option.touchpadDpad.desc");
+        case NCLRSetupChoiceKeypad: return NCLRT(@"ui.setup.option.keypad.desc");
+        case NCLRSetupChoiceVirtualMouse: return NCLRT(@"ui.setup.option.mouse.desc");
+        case NCLRSetupChoiceExternalMouse: return NCLRT(@"ui.setup.option.external.desc");
+        default: return NCLRT(@"ui.setup.option.touchpadJoystick.desc");
+    }
+}
+
+static NSArray<NSString *> *NCLRSetupGuideKeys(NCLRSetupChoice choice) {
+    switch (choice) {
+        case NCLRSetupChoiceTouchpadDpad:
+            return @[@"ui.setup.guide.touchpadDpad.1", @"ui.setup.guide.touchpadDpad.2",
+                     @"ui.setup.guide.touchpadDpad.3", @"ui.setup.guide.touchpadDpad.4"];
+        case NCLRSetupChoiceKeypad:
+            return @[@"ui.setup.guide.keypad.1", @"ui.setup.guide.keypad.2",
+                     @"ui.setup.guide.keypad.3", @"ui.setup.guide.keypad.4"];
+        case NCLRSetupChoiceVirtualMouse:
+            return @[@"ui.setup.guide.mouse.1", @"ui.setup.guide.mouse.2",
+                     @"ui.setup.guide.mouse.3", @"ui.setup.guide.mouse.4"];
+        case NCLRSetupChoiceExternalMouse:
+            return @[@"ui.setup.guide.external.1", @"ui.setup.guide.external.2",
+                     @"ui.setup.guide.external.3", @"ui.setup.guide.external.4"];
+        default:
+            return @[@"ui.setup.guide.touchpadJoystick.1", @"ui.setup.guide.touchpadJoystick.2",
+                     @"ui.setup.guide.touchpadJoystick.3", @"ui.setup.guide.touchpadJoystick.4"];
+    }
+}
+
+static NSArray<NSString *> *NCLRSetupFeatureKeys(NCLRSetupChoice choice) {
+    switch (choice) {
+        case NCLRSetupChoiceTouchpadDpad:
+            return @[@"ui.setup.feature.touchpadDpad.1", @"ui.setup.feature.touchpadDpad.2",
+                     @"ui.setup.feature.touchpadDpad.3"];
+        case NCLRSetupChoiceKeypad:
+            return @[@"ui.setup.feature.keypad.1", @"ui.setup.feature.keypad.2",
+                     @"ui.setup.feature.keypad.3"];
+        case NCLRSetupChoiceVirtualMouse:
+            return @[@"ui.setup.feature.mouse.1", @"ui.setup.feature.mouse.2",
+                     @"ui.setup.feature.mouse.3"];
+        case NCLRSetupChoiceExternalMouse:
+            return @[@"ui.setup.feature.external.1", @"ui.setup.feature.external.2"];
+        default:
+            return @[@"ui.setup.feature.touchpadJoystick.1", @"ui.setup.feature.touchpadJoystick.2",
+                     @"ui.setup.feature.touchpadJoystick.3"];
+    }
+}
+
+static UIImage *NCLRSetupSymbolImage(NCLRSetupChoice choice, CGFloat points) {
+    NSArray<NSString *> *names;
+    switch (choice) {
+        case NCLRSetupChoiceTouchpadJoystick: names = @[@"circle.circle", @"gamecontroller"]; break;
+        case NCLRSetupChoiceTouchpadDpad: names = @[@"dpad", @"square.grid.3x3"]; break;
+        case NCLRSetupChoiceKeypad: names = @[@"keyboard", @"rectangle.fill"]; break;
+        case NCLRSetupChoiceVirtualMouse: names = @[@"cursorarrow.rays", @"cursorarrow"]; break;
+        default: names = @[@"computermouse", @"keyboard"]; break;
+    }
+    for (NSString *name in names) {
+        UIImage *image = [UIImage systemImageNamed:name];
+        if (!image) continue;
+        return [image imageByApplyingSymbolConfiguration:
+            [UIImageSymbolConfiguration configurationWithPointSize:points weight:UIImageSymbolWeightSemibold]];
+    }
+    return nil;
+}
+
+static UIColor *NCLRSetupPrimaryText(void) {
+    return NCLRSidebarSelectedForeground();
+}
+
+static UIColor *NCLRSetupSecondaryText(void) {
+    return NCLRSidebarUnselectedForeground();
+}
+
+static UILabel *NCLRSetupLabel(NSString *text, CGFloat size, UIFontWeight weight, UIColor *color, NSUInteger lines) {
+    UILabel *label = [[UILabel alloc] init];
+    label.translatesAutoresizingMaskIntoConstraints = NO;
+    label.text = text;
+    label.font = [UIFont systemFontOfSize:size weight:weight];
+    label.textColor = color;
+    label.numberOfLines = lines;
+    label.lineBreakMode = NSLineBreakByWordWrapping;
+    return label;
+}
+
+static BOOL NCLRSetupApplyChoice(NCLRSetupChoice choice, NSString **failureMessage) {
+    NSError *error = nil;
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NCLRInputPreferences *preferences = NCLRInputPreferences.shared;
+    BOOL virtualMouse = (choice == NCLRSetupChoiceVirtualMouse);
+    if (preferences.virtualMouse != virtualMouse) {
+        preferences.virtualMouse = virtualMouse;
+        [preferences save];
+        [NCLRVirtualMouse.shared refresh];
+    }
+    NSString *fallback = NCLRT(@"ui.unable.to.save.touch.layout.2");
+    if (choice == NCLRSetupChoiceTouchpadJoystick ||
+        choice == NCLRSetupChoiceTouchpadDpad ||
+        choice == NCLRSetupChoiceVirtualMouse) {
+        [defaults setObject:@"touchpad" forKey:NCLRTouchControllerPreference];
+        NCLRTouchpadProfile *profile = NCLRReadTouchpadProfile();
+        if (choice == NCLRSetupChoiceTouchpadDpad) {
+            profile.movement = @"dpad";
+            profile.interaction = @"touch";
+        } else if (choice == NCLRSetupChoiceTouchpadJoystick) {
+            profile.movement = @"joystick";
+            profile.interaction = @"crosshair";
+        }
+        if (![profile saveWithError:&error]) {
+            if (failureMessage) *failureMessage = error.localizedDescription ?: fallback;
+            return NO;
+        }
+    } else if (choice == NCLRSetupChoiceKeypad) {
+        [defaults setObject:@"keypad" forKey:NCLRTouchControllerPreference];
+        if (![NSFileManager.defaultManager fileExistsAtPath:NCLRKeypadPath()]) {
+            if (![NCLRKeymap.shared saveWithError:&error]) {
+                if (failureMessage) *failureMessage = error.localizedDescription ?: fallback;
+                return NO;
+            }
+        }
+    }
+    if ((choice == NCLRSetupChoiceVirtualMouse || choice == NCLRSetupChoiceTouchpadJoystick) &&
+        ![defaults stringForKey:@"NCLRVirtualCursorStyle"]) {
+        [defaults setObject:@"arrow" forKey:@"NCLRVirtualCursorStyle"];
+    }
+    return YES;
+}
+
+@interface NCLRPaddedLabel : UILabel
+@property (nonatomic, assign) UIEdgeInsets insets;
+@end
+
+@implementation NCLRPaddedLabel
+- (void)drawTextInRect:(CGRect)rect {
+    [super drawTextInRect:UIEdgeInsetsInsetRect(rect, self.insets)];
+}
+- (CGSize)intrinsicContentSize {
+    CGSize size = [super intrinsicContentSize];
+    return CGSizeMake(size.width + self.insets.left + self.insets.right,
+                      size.height + self.insets.top + self.insets.bottom);
+}
+@end
+
+@interface NCLRSetupOptionCard : UIControl
+@property (nonatomic, assign) NCLRSetupChoice choice;
+@property (nonatomic, assign, getter=isChosen) BOOL chosen;
+- (instancetype)initWithChoice:(NCLRSetupChoice)choice;
+- (void)setChosen:(BOOL)chosen animated:(BOOL)animated;
+@end
+
+@implementation NCLRSetupOptionCard {
+    UIView *_iconBox;
+    UIImageView *_iconView;
+    UILabel *_titleLabel;
+    UILabel *_detailLabel;
+    NCLRPaddedLabel *_badgeLabel;
+    UIImageView *_checkView;
+}
+
+- (instancetype)initWithChoice:(NCLRSetupChoice)choice {
+    self = [super initWithFrame:CGRectZero];
+    if (!self) return nil;
+    _choice = choice;
+    self.translatesAutoresizingMaskIntoConstraints = NO;
+    self.backgroundColor = NCLRSurface();
+    self.layer.cornerRadius = 15.0;
+    self.layer.cornerCurve = kCACornerCurveContinuous;
+    self.layer.borderWidth = 1.0;
+    self.layer.borderColor = [NCLRAccent() colorWithAlphaComponent:0.14].CGColor;
+    self.clipsToBounds = YES;
+    self.isAccessibilityElement = YES;
+    self.accessibilityTraits = UIAccessibilityTraitButton;
+    self.accessibilityIdentifier = [NSString stringWithFormat:@"nclr.setup.option.%ld", (long)choice];
+
+    _iconBox = [[UIView alloc] init];
+    _iconBox.translatesAutoresizingMaskIntoConstraints = NO;
+    _iconBox.backgroundColor = [NCLRAccent() colorWithAlphaComponent:0.14];
+    _iconBox.layer.cornerRadius = 11.0;
+    _iconBox.layer.cornerCurve = kCACornerCurveContinuous;
+    _iconBox.userInteractionEnabled = NO;
+    [self addSubview:_iconBox];
+
+    _iconView = [[UIImageView alloc] initWithImage:NCLRSetupSymbolImage(choice, 17.0)];
+    _iconView.translatesAutoresizingMaskIntoConstraints = NO;
+    _iconView.tintColor = NCLRAccent();
+    _iconView.contentMode = UIViewContentModeScaleAspectFit;
+    [_iconBox addSubview:_iconView];
+
+    _titleLabel = NCLRSetupLabel(NCLRSetupTitle(choice), 15.0, UIFontWeightSemibold, NCLRSetupPrimaryText(), 0);
+    [_titleLabel setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+
+    _badgeLabel = [[NCLRPaddedLabel alloc] init];
+    _badgeLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    _badgeLabel.text = NCLRT(@"ui.setup.recommended");
+    _badgeLabel.font = [UIFont systemFontOfSize:9.5 weight:UIFontWeightBold];
+    _badgeLabel.textColor = NCLRAccent();
+    _badgeLabel.backgroundColor = [NCLRAccent() colorWithAlphaComponent:0.14];
+    _badgeLabel.layer.cornerRadius = 5.0;
+    _badgeLabel.layer.cornerCurve = kCACornerCurveContinuous;
+    _badgeLabel.clipsToBounds = YES;
+    _badgeLabel.insets = UIEdgeInsetsMake(2.0, 5.0, 2.0, 5.0);
+    _badgeLabel.hidden = (choice != NCLRSetupChoiceTouchpadJoystick);
+    [_badgeLabel setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [_badgeLabel setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+
+    UIStackView *titleRow = [[UIStackView alloc] initWithArrangedSubviews:@[_titleLabel, _badgeLabel]];
+    titleRow.axis = UILayoutConstraintAxisHorizontal;
+    titleRow.alignment = UIStackViewAlignmentCenter;
+    titleRow.spacing = 7.0;
+
+    _detailLabel = NCLRSetupLabel(NCLRSetupDetail(choice), 12.5, UIFontWeightRegular, NCLRSetupSecondaryText(), 0);
+
+    UIStackView *textStack = [[UIStackView alloc] initWithArrangedSubviews:@[titleRow, _detailLabel]];
+    textStack.translatesAutoresizingMaskIntoConstraints = NO;
+    textStack.axis = UILayoutConstraintAxisVertical;
+    textStack.alignment = UIStackViewAlignmentFill;
+    textStack.spacing = 3.0;
+    textStack.userInteractionEnabled = NO;
+    [self addSubview:textStack];
+
+    _checkView = [[UIImageView alloc] init];
+    _checkView.translatesAutoresizingMaskIntoConstraints = NO;
+    _checkView.contentMode = UIViewContentModeScaleAspectFit;
+    [_checkView setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [self addSubview:_checkView];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [_iconBox.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:13.0],
+        [_iconBox.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
+        [_iconBox.widthAnchor constraintEqualToConstant:40.0],
+        [_iconBox.heightAnchor constraintEqualToConstant:40.0],
+        [_iconView.centerXAnchor constraintEqualToAnchor:_iconBox.centerXAnchor],
+        [_iconView.centerYAnchor constraintEqualToAnchor:_iconBox.centerYAnchor],
+        [_iconView.widthAnchor constraintEqualToConstant:20.0],
+        [_iconView.heightAnchor constraintEqualToConstant:20.0],
+        [textStack.leadingAnchor constraintEqualToAnchor:_iconBox.trailingAnchor constant:11.0],
+        [textStack.topAnchor constraintEqualToAnchor:self.topAnchor constant:11.0],
+        [textStack.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-11.0],
+        [_checkView.leadingAnchor constraintEqualToAnchor:textStack.trailingAnchor constant:9.0],
+        [_checkView.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-13.0],
+        [_checkView.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
+        [_checkView.widthAnchor constraintEqualToConstant:23.0],
+        [_checkView.heightAnchor constraintEqualToConstant:23.0],
+        [self.heightAnchor constraintGreaterThanOrEqualToConstant:62.0],
+    ]];
+    self.accessibilityLabel = NCLRSetupTitle(choice);
+    self.accessibilityValue = NCLRSetupDetail(choice);
+    [self setChosen:NO animated:NO];
+    return self;
+}
+
+- (void)setHighlighted:(BOOL)highlighted {
+    [super setHighlighted:highlighted];
+    [UIView animateWithDuration:highlighted ? 0.07 : 0.18 delay:0.0
+                        options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
+                     animations:^{
+        self.transform = highlighted ? CGAffineTransformMakeScale(0.982, 0.982) : CGAffineTransformIdentity;
+    } completion:nil];
+}
+
+- (void)setChosen:(BOOL)chosen animated:(BOOL)animated {
+    _chosen = chosen;
+    void (^apply)(void) = ^{
+        self.layer.borderWidth = chosen ? 2.0 : 1.0;
+        self.layer.borderColor = (chosen ? NCLRAccent() : [NCLRAccent() colorWithAlphaComponent:0.14]).CGColor;
+        self.backgroundColor = chosen ? [NCLRAccent() colorWithAlphaComponent:0.11] : NCLRSurface();
+        _iconBox.backgroundColor = [NCLRAccent() colorWithAlphaComponent:chosen ? 0.24 : 0.14];
+        _checkView.image = [UIImage systemImageNamed:chosen ? @"checkmark.circle.fill" : @"circle"];
+        _checkView.tintColor = chosen ? NCLRAccent()
+            : [NCLRSetupSecondaryText() colorWithAlphaComponent:0.55];
+        self.accessibilityTraits = chosen
+            ? (UIAccessibilityTraitButton | UIAccessibilityTraitSelected) : UIAccessibilityTraitButton;
+    };
+    if (animated && !UIAccessibilityIsReduceMotionEnabled()) {
+        [UIView animateWithDuration:0.2 animations:apply];
+    } else {
+        apply();
+    }
+}
+@end
+
+@interface NCLRSetupButton : UIButton
+@end
+
+@implementation NCLRSetupButton
+- (instancetype)initWithFrame:(CGRect)frame {
+    self = [super initWithFrame:frame];
+    if (!self) return nil;
+    self.translatesAutoresizingMaskIntoConstraints = NO;
+    self.titleLabel.font = [UIFont systemFontOfSize:15.5 weight:UIFontWeightSemibold];
+    self.layer.cornerRadius = 13.0;
+    self.layer.cornerCurve = kCACornerCurveContinuous;
+    [self.heightAnchor constraintEqualToConstant:46.0].active = YES;
+    return self;
+}
+- (void)setHighlighted:(BOOL)highlighted {
+    [super setHighlighted:highlighted];
+    [UIView animateWithDuration:highlighted ? 0.07 : 0.18 delay:0.0
+                        options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
+                     animations:^{
+        self.alpha = highlighted ? 0.80 : 1.0;
+        self.transform = highlighted ? CGAffineTransformMakeScale(0.975, 0.975) : CGAffineTransformIdentity;
+    } completion:nil];
+}
+@end
+
+@interface NCLRSetupPreviewView : UIView
+@end
+
+@implementation NCLRSetupPreviewView
+- (instancetype)initWithChoice:(NCLRSetupChoice)choice {
+    self = [super initWithFrame:CGRectZero];
+    if (!self) return nil;
+    self.translatesAutoresizingMaskIntoConstraints = NO;
+    self.backgroundColor = NCLRSunkenSurface();
+    self.layer.cornerRadius = 14.0;
+    self.layer.cornerCurve = kCACornerCurveContinuous;
+    self.layer.borderWidth = 1.0;
+    self.layer.borderColor = [NCLRAccent() colorWithAlphaComponent:0.14].CGColor;
+    self.clipsToBounds = YES;
+    self.isAccessibilityElement = YES;
+    self.accessibilityTraits = UIAccessibilityTraitImage;
+    self.accessibilityLabel = NCLRSetupTitle(choice);
+    UIImageView *icon = [[UIImageView alloc] initWithImage:NCLRSetupSymbolImage(choice, 34.0)];
+    icon.translatesAutoresizingMaskIntoConstraints = NO;
+    icon.tintColor = NCLRAccent();
+    icon.contentMode = UIViewContentModeScaleAspectFit;
+    [self addSubview:icon];
+    UILabel *caption = NCLRSetupLabel(NCLRSetupTitle(choice), 12.0, UIFontWeightMedium,
+                                      NCLRSetupSecondaryText(), 1);
+    caption.textAlignment = NSTextAlignmentCenter;
+    [self addSubview:caption];
+    [NSLayoutConstraint activateConstraints:@[
+        [icon.centerXAnchor constraintEqualToAnchor:self.centerXAnchor],
+        [icon.centerYAnchor constraintEqualToAnchor:self.centerYAnchor constant:-11.0],
+        [icon.widthAnchor constraintEqualToConstant:46.0],
+        [icon.heightAnchor constraintEqualToConstant:46.0],
+        [caption.centerXAnchor constraintEqualToAnchor:self.centerXAnchor],
+        [caption.topAnchor constraintEqualToAnchor:icon.bottomAnchor constant:6.0],
+        [caption.leadingAnchor constraintGreaterThanOrEqualToAnchor:self.leadingAnchor constant:16.0],
+        [caption.trailingAnchor constraintLessThanOrEqualToAnchor:self.trailingAnchor constant:-16.0],
+    ]];
+    return self;
+}
+@end
+
+@interface NCLRSetupController : UIViewController
+@property (nonatomic, copy) void (^onFinish)(BOOL openTouchSettings);
+@property (nonatomic, assign) BOOL reopened;
+@end
+
+@interface NCLRSetupController ()
+@property (nonatomic, assign) NCLRSetupChoice choice;
+@property (nonatomic, assign) NSInteger step;
+@property (nonatomic, assign) BOOL finished;
+@property (nonatomic, strong) CAGradientLayer *glow;
+@property (nonatomic, strong) UILabel *eyebrowLabel;
+@property (nonatomic, strong) UIButton *skipButton;
+@property (nonatomic, strong) UIStackView *progress;
+@property (nonatomic, strong) NSArray<UIView *> *progressBars;
+@property (nonatomic, strong) UIScrollView *scrollView;
+@property (nonatomic, strong) UIStackView *contentStack;
+@property (nonatomic, strong) UIView *footerView;
+@property (nonatomic, strong) NCLRSetupButton *primaryButton;
+@property (nonatomic, strong) NCLRSetupButton *secondaryButton;
+@property (nonatomic, strong) NSArray<NCLRSetupOptionCard *> *cards;
+@property (nonatomic, strong) UIImpactFeedbackGenerator *haptics;
+@end
+
+@implementation NCLRSetupController
+
+- (BOOL)prefersStatusBarHidden {
+    return YES;
+}
+
+- (BOOL)prefersHomeIndicatorAutoHidden {
+    return YES;
+}
+
+- (UIRectEdge)preferredScreenEdgesDeferringSystemGestures {
+    return UIRectEdgeBottom;
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = NCLRCanvas();
+    self.choice = NCLRSetupChoiceTouchpadJoystick;
+    self.haptics = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
+    [self.haptics prepare];
+
+    self.glow = [CAGradientLayer layer];
+    self.glow.colors = @[(id)[NCLRAccent() colorWithAlphaComponent:0.15].CGColor,
+                         (id)UIColor.clearColor.CGColor];
+    self.glow.startPoint = CGPointMake(0.5, 0.0);
+    self.glow.endPoint = CGPointMake(0.5, 0.72);
+    [self.view.layer insertSublayer:self.glow atIndex:0];
+
+    [self buildHeader];
+    [self buildFooter];
+    [self buildScroll];
+    self.step = 0;
+    [self rebuildContent:0];
+    [self updateChrome];
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    self.glow.frame = self.view.bounds;
+}
+
+- (void)buildHeader {
+    UIView *header = [[UIView alloc] init];
+    header.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:header];
+
+    UIImage *logoImage = [UIImage imageNamed:NCLRDarkMode ? @"BrandIconDark" : @"BrandIcon"] ?: [UIImage imageNamed:@"BrandIcon"];
+    UIImageView *logo = [[UIImageView alloc] initWithImage:logoImage];
+    logo.translatesAutoresizingMaskIntoConstraints = NO;
+    logo.contentMode = UIViewContentModeScaleAspectFit;
+    logo.layer.cornerRadius = 7.0;
+    logo.layer.cornerCurve = kCACornerCurveContinuous;
+    logo.clipsToBounds = YES;
+    [header addSubview:logo];
+
+    UILabel *brand = NCLRSetupLabel(@"KTAN Launcher", 14.5, UIFontWeightBold, NCLRSetupPrimaryText(), 1);
+    self.eyebrowLabel = NCLRSetupLabel(@"", 9.5, UIFontWeightBold, NCLRAccent(), 1);
+    UIStackView *brandStack = [[UIStackView alloc] initWithArrangedSubviews:@[brand, self.eyebrowLabel]];
+    brandStack.translatesAutoresizingMaskIntoConstraints = NO;
+    brandStack.axis = UILayoutConstraintAxisVertical;
+    brandStack.alignment = UIStackViewAlignmentLeading;
+    brandStack.spacing = 1.0;
+    [header addSubview:brandStack];
+
+    self.skipButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    self.skipButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.skipButton setTitle:(self.reopened ? NCLRT(@"ui.setup.close") : NCLRT(@"ui.setup.skip"))
+                     forState:UIControlStateNormal];
+    self.skipButton.titleLabel.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightSemibold];
+    self.skipButton.tintColor = NCLRSetupSecondaryText();
+    self.skipButton.accessibilityIdentifier = @"nclr.setup.skip";
+    [self.skipButton addTarget:self action:@selector(skipTapped) forControlEvents:UIControlEventTouchUpInside];
+    self.skipButton.contentEdgeInsets = UIEdgeInsetsMake(8.0, 10.0, 8.0, 10.0);
+    [header addSubview:self.skipButton];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [header.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:20.0],
+        [header.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-14.0],
+        [header.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:2.0],
+        [header.heightAnchor constraintEqualToConstant:40.0],
+        [logo.leadingAnchor constraintEqualToAnchor:header.leadingAnchor],
+        [logo.centerYAnchor constraintEqualToAnchor:header.centerYAnchor],
+        [logo.widthAnchor constraintEqualToConstant:28.0],
+        [logo.heightAnchor constraintEqualToConstant:28.0],
+        [brandStack.leadingAnchor constraintEqualToAnchor:logo.trailingAnchor constant:8.0],
+        [brandStack.centerYAnchor constraintEqualToAnchor:header.centerYAnchor],
+        [brandStack.trailingAnchor constraintLessThanOrEqualToAnchor:self.skipButton.leadingAnchor constant:-8.0],
+        [self.skipButton.trailingAnchor constraintEqualToAnchor:header.trailingAnchor],
+        [self.skipButton.centerYAnchor constraintEqualToAnchor:header.centerYAnchor],
+    ]];
+
+    self.progress = [[UIStackView alloc] init];
+    self.progress.translatesAutoresizingMaskIntoConstraints = NO;
+    self.progress.axis = UILayoutConstraintAxisHorizontal;
+    self.progress.distribution = UIStackViewDistributionFillEqually;
+    self.progress.spacing = 6.0;
+    NSMutableArray<UIView *> *bars = [NSMutableArray array];
+    for (NSInteger index = 0; index < 2; index++) {
+        UIView *bar = [[UIView alloc] init];
+        bar.layer.cornerRadius = 1.5;
+        bar.layer.cornerCurve = kCACornerCurveContinuous;
+        bar.clipsToBounds = YES;
+        [self.progress addArrangedSubview:bar];
+        [bars addObject:bar];
+    }
+    self.progressBars = bars;
+    [self.view addSubview:self.progress];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [self.progress.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:20.0],
+        [self.progress.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-20.0],
+        [self.progress.topAnchor constraintEqualToAnchor:header.bottomAnchor constant:6.0],
+        [self.progress.heightAnchor constraintEqualToConstant:3.0],
+    ]];
+}
+
+- (void)buildFooter {
+    self.footerView = [[UIView alloc] init];
+    self.footerView.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:self.footerView];
+
+    UIView *hairline = [[UIView alloc] init];
+    hairline.translatesAutoresizingMaskIntoConstraints = NO;
+    hairline.backgroundColor = [NCLRSetupSecondaryText() colorWithAlphaComponent:0.18];
+    [self.footerView addSubview:hairline];
+
+    self.secondaryButton = [[NCLRSetupButton alloc] initWithFrame:CGRectZero];
+    [self.secondaryButton setTitle:NCLRT(@"ui.setup.back") forState:UIControlStateNormal];
+    [self.secondaryButton setTitleColor:NCLRSetupPrimaryText() forState:UIControlStateNormal];
+    self.secondaryButton.backgroundColor = NCLRSurface();
+    self.secondaryButton.layer.borderWidth = 1.0;
+    self.secondaryButton.layer.borderColor = [NCLRAccent() colorWithAlphaComponent:0.14].CGColor;
+    self.secondaryButton.accessibilityIdentifier = @"nclr.setup.back";
+    [self.secondaryButton addTarget:self action:@selector(backTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.secondaryButton.widthAnchor constraintEqualToConstant:108.0].active = YES;
+
+    self.primaryButton = [[NCLRSetupButton alloc] initWithFrame:CGRectZero];
+    [self.primaryButton setTitleColor:(NCLRDarkMode ? UIColor.blackColor : UIColor.whiteColor)
+                             forState:UIControlStateNormal];
+    self.primaryButton.backgroundColor = NCLRAccent();
+    self.primaryButton.accessibilityIdentifier = @"nclr.setup.continue";
+    [self.primaryButton addTarget:self action:@selector(primaryTapped) forControlEvents:UIControlEventTouchUpInside];
+
+    UIStackView *buttons = [[UIStackView alloc] initWithArrangedSubviews:@[self.secondaryButton, self.primaryButton]];
+    buttons.translatesAutoresizingMaskIntoConstraints = NO;
+    buttons.axis = UILayoutConstraintAxisHorizontal;
+    buttons.spacing = 10.0;
+    buttons.alignment = UIStackViewAlignmentFill;
+    buttons.distribution = UIStackViewDistributionFill;
+    [self.footerView addSubview:buttons];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [self.footerView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [self.footerView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [self.footerView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+        [hairline.leadingAnchor constraintEqualToAnchor:self.footerView.leadingAnchor],
+        [hairline.trailingAnchor constraintEqualToAnchor:self.footerView.trailingAnchor],
+        [hairline.topAnchor constraintEqualToAnchor:self.footerView.topAnchor],
+        [hairline.heightAnchor constraintEqualToConstant:0.5],
+        [buttons.leadingAnchor constraintEqualToAnchor:self.footerView.leadingAnchor constant:20.0],
+        [buttons.trailingAnchor constraintEqualToAnchor:self.footerView.trailingAnchor constant:-20.0],
+        [buttons.topAnchor constraintEqualToAnchor:self.footerView.topAnchor constant:9.0],
+        [buttons.bottomAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.bottomAnchor constant:-7.0],
+    ]];
+}
+
+- (void)buildScroll {
+    self.scrollView = [[UIScrollView alloc] init];
+    self.scrollView.translatesAutoresizingMaskIntoConstraints = NO;
+    self.scrollView.alwaysBounceVertical = YES;
+    self.scrollView.showsVerticalScrollIndicator = YES;
+    self.scrollView.contentInset = UIEdgeInsetsMake(6.0, 0.0, 14.0, 0.0);
+    [self.view addSubview:self.scrollView];
+
+    self.contentStack = [[UIStackView alloc] init];
+    self.contentStack.translatesAutoresizingMaskIntoConstraints = NO;
+    self.contentStack.axis = UILayoutConstraintAxisVertical;
+    self.contentStack.alignment = UIStackViewAlignmentFill;
+    self.contentStack.spacing = 11.0;
+    [self.scrollView addSubview:self.contentStack];
+
+    UILayoutGuide *content = self.scrollView.contentLayoutGuide;
+    UILayoutGuide *frame = self.scrollView.frameLayoutGuide;
+    NSLayoutConstraint *fill = [self.contentStack.widthAnchor constraintEqualToAnchor:frame.widthAnchor constant:-40.0];
+    fill.priority = UILayoutPriorityDefaultHigh - 1;
+    [NSLayoutConstraint activateConstraints:@[
+        [self.scrollView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [self.scrollView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [self.scrollView.topAnchor constraintEqualToAnchor:self.progress.bottomAnchor constant:2.0],
+        [self.scrollView.bottomAnchor constraintEqualToAnchor:self.footerView.topAnchor],
+        [self.contentStack.topAnchor constraintEqualToAnchor:content.topAnchor],
+        [self.contentStack.bottomAnchor constraintEqualToAnchor:content.bottomAnchor],
+        [self.contentStack.centerXAnchor constraintEqualToAnchor:frame.centerXAnchor],
+        [self.contentStack.leadingAnchor constraintGreaterThanOrEqualToAnchor:content.leadingAnchor constant:20.0],
+        [self.contentStack.trailingAnchor constraintLessThanOrEqualToAnchor:content.trailingAnchor constant:-20.0],
+        [self.contentStack.widthAnchor constraintLessThanOrEqualToConstant:640.0],
+        fill,
+    ]];
+}
+
+- (void)updateChrome {
+    NSString *eyebrow = self.step == 0 ? NCLRT(@"ui.setup.step.choose") : NCLRT(@"ui.setup.step.guide");
+    self.eyebrowLabel.attributedText = [[NSAttributedString alloc] initWithString:eyebrow.uppercaseString
+        attributes:@{NSKernAttributeName : @0.8,
+                     NSFontAttributeName : [UIFont systemFontOfSize:9.5 weight:UIFontWeightBold]}];
+    for (NSUInteger index = 0; index < self.progressBars.count; index++) {
+        self.progressBars[index].backgroundColor = index == (NSUInteger)self.step
+            ? NCLRAccent() : [NCLRSetupSecondaryText() colorWithAlphaComponent:0.22];
+    }
+    [self.primaryButton setTitle:(self.step == 0 ? NCLRT(@"ui.setup.continue") : NCLRT(@"ui.setup.finish"))
+                        forState:UIControlStateNormal];
+    self.primaryButton.accessibilityIdentifier = self.step == 0 ? @"nclr.setup.continue" : @"nclr.setup.finish";
+    self.secondaryButton.hidden = self.step == 0;
+    self.skipButton.hidden = self.step == 1;
+}
+
+- (void)rebuildContent:(NSInteger)direction {
+    for (UIView *view in self.contentStack.arrangedSubviews.copy) {
+        [self.contentStack removeArrangedSubview:view];
+        [view removeFromSuperview];
+    }
+    if (self.step == 0) {
+        [self buildChoiceStep];
+    } else {
+        [self buildGuideStep];
+    }
+    [self.view layoutIfNeeded];
+    [self.scrollView setContentOffset:CGPointZero animated:NO];
+    if (!UIAccessibilityIsReduceMotionEnabled()) {
+        self.contentStack.alpha = 0.0;
+        self.contentStack.transform = CGAffineTransformMakeTranslation(direction * 24.0, 0.0);
+        [UIView animateWithDuration:0.24 delay:0.0 options:UIViewAnimationOptionCurveEaseOut animations:^{
+            self.contentStack.alpha = 1.0;
+            self.contentStack.transform = CGAffineTransformIdentity;
+        } completion:nil];
+    }
+}
+
+- (void)buildChoiceStep {
+    UILabel *title = NCLRSetupLabel(NCLRT(@"ui.setup.choose.title"), 26.0, UIFontWeightBold,
+                                    NCLRSetupPrimaryText(), 0);
+    title.accessibilityTraits = UIAccessibilityTraitHeader;
+    [self.contentStack addArrangedSubview:title];
+    [self.contentStack setCustomSpacing:5.0 afterView:title];
+
+    UILabel *subtitle = NCLRSetupLabel(NCLRT(@"ui.setup.choose.subtitle"), 13.0, UIFontWeightRegular,
+                                       NCLRSetupSecondaryText(), 0);
+    [self.contentStack addArrangedSubview:subtitle];
+    [self.contentStack setCustomSpacing:13.0 afterView:subtitle];
+
+    NSMutableArray<NCLRSetupOptionCard *> *cards = [NSMutableArray array];
+    for (NSInteger index = NCLRSetupChoiceTouchpadJoystick;
+         index <= NCLRSetupChoiceExternalMouse; index++) {
+        NCLRSetupOptionCard *card = [[NCLRSetupOptionCard alloc] initWithChoice:(NCLRSetupChoice)index];
+        [card addTarget:self action:@selector(optionTapped:) forControlEvents:UIControlEventTouchUpInside];
+        [card setChosen:index == (NSInteger)self.choice animated:NO];
+        [self.contentStack addArrangedSubview:card];
+        [cards addObject:card];
+    }
+    self.cards = cards;
+}
+
+- (UIView *)sectionCardWithTitle:(NSString *)title keys:(NSArray<NSString *> *)keys symbol:(NSString *)symbol {
+    UIView *card = [[UIView alloc] init];
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    card.backgroundColor = NCLRSurface();
+    card.layer.cornerRadius = 15.0;
+    card.layer.cornerCurve = kCACornerCurveContinuous;
+    card.layer.borderWidth = 1.0;
+    card.layer.borderColor = [NCLRAccent() colorWithAlphaComponent:0.10].CGColor;
+
+    UIStackView *stack = [[UIStackView alloc] init];
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.alignment = UIStackViewAlignmentFill;
+    stack.spacing = 8.0;
+    [card addSubview:stack];
+    [NSLayoutConstraint activateConstraints:@[
+        [stack.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:13.0],
+        [stack.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-13.0],
+        [stack.topAnchor constraintEqualToAnchor:card.topAnchor constant:12.0],
+        [stack.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-12.0],
+    ]];
+
+    UILabel *heading = NCLRSetupLabel(title.uppercaseString, 10.0, UIFontWeightBold, NCLRAccent(), 1);
+    heading.attributedText = [[NSAttributedString alloc] initWithString:title.uppercaseString
+        attributes:@{NSKernAttributeName : @0.9,
+                     NSFontAttributeName : [UIFont systemFontOfSize:10.0 weight:UIFontWeightBold]}];
+    [stack addArrangedSubview:heading];
+    [stack setCustomSpacing:4.0 afterView:heading];
+
+    for (NSString *key in keys) {
+        UIStackView *row = [[UIStackView alloc] init];
+        row.axis = UILayoutConstraintAxisHorizontal;
+        row.alignment = UIStackViewAlignmentTop;
+        row.spacing = 8.0;
+
+        UIImageView *bullet = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:symbol]];
+        bullet.translatesAutoresizingMaskIntoConstraints = NO;
+        bullet.tintColor = NCLRAccent();
+        bullet.contentMode = UIViewContentModeScaleAspectFit;
+        [bullet setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+        [bullet setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+        [row addArrangedSubview:bullet];
+        [NSLayoutConstraint activateConstraints:@[
+            [bullet.widthAnchor constraintEqualToConstant:15.0],
+            [bullet.heightAnchor constraintEqualToConstant:15.0],
+        ]];
+
+        UILabel *text = NCLRSetupLabel(NCLRT(key), 13.0, UIFontWeightRegular, NCLRSetupPrimaryText(), 0);
+        [row addArrangedSubview:text];
+        [stack addArrangedSubview:row];
+    }
+    return card;
+}
+
+- (UIView *)previewViewForChoice:(NCLRSetupChoice)choice {
+    UIView *preview;
+    if (choice == NCLRSetupChoiceTouchpadJoystick || choice == NCLRSetupChoiceTouchpadDpad) {
+        NCLRTouchpadProfile *profile = NCLRReadTouchpadProfile();
+        if (choice == NCLRSetupChoiceTouchpadJoystick) {
+            profile.movement = @"joystick";
+            profile.interaction = @"crosshair";
+        } else {
+            profile.movement = @"dpad";
+            profile.interaction = @"touch";
+        }
+        preview = NCLRTouchpadPreview(profile, 0);
+        preview.backgroundColor = NCLRSunkenSurface();
+    } else if (choice == NCLRSetupChoiceKeypad) {
+        NCLRKeypadPreview *keypad = [[NCLRKeypadPreview alloc] init];
+        keypad.contentMode = UIViewContentModeRedraw;
+        keypad.backgroundColor = NCLRSunkenSurface();
+        keypad.isAccessibilityElement = YES;
+        keypad.accessibilityLabel = NCLRT(@"ui.in.game.touch.control.layout.1");
+        keypad.accessibilityTraits = UIAccessibilityTraitImage;
+        preview = keypad;
+    } else {
+        preview = [[NCLRSetupPreviewView alloc] initWithChoice:choice];
+    }
+    preview.translatesAutoresizingMaskIntoConstraints = NO;
+    preview.userInteractionEnabled = NO;
+    preview.layer.cornerRadius = 14.0;
+    preview.layer.cornerCurve = kCACornerCurveContinuous;
+    preview.layer.borderWidth = 1.0;
+    preview.layer.borderColor = [NCLRAccent() colorWithAlphaComponent:0.14].CGColor;
+    preview.clipsToBounds = YES;
+    return preview;
+}
+
+- (void)buildGuideStep {
+    NCLRSetupChoice choice = self.choice;
+
+    UIView *iconBox = [[UIView alloc] init];
+    iconBox.translatesAutoresizingMaskIntoConstraints = NO;
+    iconBox.backgroundColor = [NCLRAccent() colorWithAlphaComponent:0.14];
+    iconBox.layer.cornerRadius = 13.0;
+    iconBox.layer.cornerCurve = kCACornerCurveContinuous;
+    UIImageView *icon = [[UIImageView alloc] initWithImage:NCLRSetupSymbolImage(choice, 22.0)];
+    icon.translatesAutoresizingMaskIntoConstraints = NO;
+    icon.tintColor = NCLRAccent();
+    icon.contentMode = UIViewContentModeScaleAspectFit;
+    [iconBox addSubview:icon];
+
+    UILabel *title = NCLRSetupLabel(NCLRSetupTitle(choice), 22.0, UIFontWeightBold,
+                                    NCLRSetupPrimaryText(), 0);
+    title.accessibilityTraits = UIAccessibilityTraitHeader;
+    UILabel *detail = NCLRSetupLabel(NCLRSetupDetail(choice), 12.5, UIFontWeightRegular,
+                                     NCLRSetupSecondaryText(), 0);
+    UIStackView *titles = [[UIStackView alloc] initWithArrangedSubviews:@[title, detail]];
+    titles.axis = UILayoutConstraintAxisVertical;
+    titles.alignment = UIStackViewAlignmentFill;
+    titles.spacing = 2.0;
+
+    UIStackView *heading = [[UIStackView alloc] initWithArrangedSubviews:@[iconBox, titles]];
+    heading.axis = UILayoutConstraintAxisHorizontal;
+    heading.alignment = UIStackViewAlignmentCenter;
+    heading.spacing = 11.0;
+    [self.contentStack addArrangedSubview:heading];
+    [self.contentStack setCustomSpacing:12.0 afterView:heading];
+    [NSLayoutConstraint activateConstraints:@[
+        [iconBox.widthAnchor constraintEqualToConstant:48.0],
+        [iconBox.heightAnchor constraintEqualToConstant:48.0],
+        [icon.centerXAnchor constraintEqualToAnchor:iconBox.centerXAnchor],
+        [icon.centerYAnchor constraintEqualToAnchor:iconBox.centerYAnchor],
+        [icon.widthAnchor constraintEqualToConstant:25.0],
+        [icon.heightAnchor constraintEqualToConstant:25.0],
+    ]];
+
+    UIView *preview = [self previewViewForChoice:choice];
+    [self.contentStack addArrangedSubview:preview];
+    if (choice == NCLRSetupChoiceTouchpadJoystick ||
+        choice == NCLRSetupChoiceTouchpadDpad ||
+        choice == NCLRSetupChoiceKeypad) {
+        [preview.heightAnchor constraintEqualToAnchor:preview.widthAnchor multiplier:9.0 / 16.0].active = YES;
+    } else {
+        [preview.heightAnchor constraintEqualToConstant:112.0].active = YES;
+    }
+    [self.contentStack setCustomSpacing:12.0 afterView:preview];
+
+    UIView *howCard = [self sectionCardWithTitle:NCLRT(@"ui.setup.how.title")
+                                            keys:NCLRSetupGuideKeys(choice) symbol:@"checkmark.circle.fill"];
+    [self.contentStack addArrangedSubview:howCard];
+
+    UIView *featureCard = [self sectionCardWithTitle:NCLRT(@"ui.setup.features.title")
+                                                keys:NCLRSetupFeatureKeys(choice) symbol:@"sparkles"];
+    [self.contentStack addArrangedSubview:featureCard];
+    [self.contentStack setCustomSpacing:8.0 afterView:featureCard];
+
+    UILabel *note = NCLRSetupLabel(NCLRT(@"ui.setup.note"), 12.0, UIFontWeightRegular,
+                                   NCLRSetupSecondaryText(), 0);
+    [self.contentStack addArrangedSubview:note];
+}
+
+- (void)optionTapped:(NCLRSetupOptionCard *)sender {
+    if (self.choice == sender.choice) return;
+    self.choice = sender.choice;
+    [self.haptics impactOccurred];
+    for (NCLRSetupOptionCard *card in self.cards) {
+        [card setChosen:card.choice == self.choice animated:YES];
+    }
+    UIAccessibilityPostNotification(UIAccessibilitySelectionChangedNotification, sender);
+}
+
+- (void)primaryTapped {
+    if (self.step == 0) {
+        self.step = 1;
+        [self.haptics impactOccurred];
+        [self rebuildContent:1];
+        [self updateChrome];
+        UIAccessibilityPostNotification(UIAccessibilityScreenChangedNotification, self.contentStack);
+        return;
+    }
+    [self finishSetup];
+}
+
+- (void)backTapped {
+    if (self.step == 0) return;
+    self.step = 0;
+    [self rebuildContent:-1];
+    [self updateChrome];
+}
+
+- (void)skipTapped {
+    if (self.finished) return;
+    self.finished = YES;
+    [self dismissSetup];
+}
+
+- (void)finishSetup {
+    if (self.finished) return;
+    NSString *failure = nil;
+    if (!NCLRSetupApplyChoice(self.choice, &failure)) {
+        [self showFailure:failure];
+        return;
+    }
+    self.finished = YES;
+    [self dismissSetup];
+}
+
+- (void)dismissSetup {
+    [NSUserDefaults.standardUserDefaults setBool:YES forKey:kNCLRFirstRunSetupCompleted];
+    [NSUserDefaults.standardUserDefaults synchronize];
+    void (^finish)(BOOL) = self.onFinish;
+    [self dismissViewControllerAnimated:!UIAccessibilityIsReduceMotionEnabled() completion:^{
+        if (finish) finish(NO);
+    }];
+}
+
+- (void)showFailure:(NSString *)message {
+    NSString *text = message.length > 0 ? message : NCLRT(@"ui.unable.to.save.touch.layout.2");
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NCLRT(@"ui.unable.to.save.touch.layout.2")
+        message:text preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:NCLRT(@"ui.ok.1") style:UIAlertActionStyleDefault handler:nil]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+@end
+
 @interface NCLRTouchPageController : NCLRPageController
 @property (nonatomic, copy) NSString *controllerName;
 @property (nonatomic, strong) NCLRTouchpadProfile *touchpad;
@@ -10822,6 +11692,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         @"attackButton": self.attackButtonSwitch, @"useButton": self.useButtonSwitch,
     } action:^(NSString *action, NSDictionary *payload) {
         if ([action isEqual:@"edit"]) [weakSelf openLayoutEditor];
+        if ([action isEqual:@"setup"]) [weakSelf openSetupWizard];
         if ([action isEqual:@"cursorLog"]) NCLRLog(@"cursor import: %@", payload[@"stage"]);
     }];
     [self loadController:NCLRActiveTouchController()];
@@ -11150,6 +12021,13 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     editor.view.tintColor = NCLRAccent();
     editor.modalPresentationStyle = UIModalPresentationFullScreen;
     [self presentViewController:editor animated:!UIAccessibilityIsReduceMotionEnabled() completion:nil];
+}
+
+- (void)openSetupWizard {
+    NCLRSetupController *setup = [[NCLRSetupController alloc] init];
+    setup.reopened = YES;
+    setup.modalPresentationStyle = UIModalPresentationFullScreen;
+    [self presentViewController:setup animated:!UIAccessibilityIsReduceMotionEnabled() completion:nil];
 }
 @end
 
@@ -11804,6 +12682,8 @@ static CIContext *NCLRTransitionCIContext(void) {
 @property (nonatomic, assign) BOOL transitionInFlight;
 @property (nonatomic, assign) NSInteger pendingDownloadCategory;
 @property (nonatomic, copy) NSDictionary *pendingDownloadRoute;
+@property (nonatomic, assign) BOOL setupPresented;
+- (void)presentFirstRunSetupIfNeeded;
 - (void)showDownloadCenterForCategory:(NSInteger)category route:(nullable NSDictionary *)route;
 @end
 
@@ -11988,6 +12868,32 @@ static CIContext *NCLRTransitionCIContext(void) {
             self.view.window.rootViewController = root;
         }
     }
+}
+
+- (void)presentFirstRunSetupIfNeeded {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    if ([defaults boolForKey:kNCLRFirstRunSetupCompleted]) return;
+    if (self.setupPresented || NCLRHardwareGameActive) return;
+    if (!self.viewIfLoaded.window || self.page != 0) return;
+    if (UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
+    if (self.presentedViewController || self.transitionInFlight) {
+        // Wait for an open sheet or a page transition, then try again shortly.
+        __weak typeof(self) weakSelf = self;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            [weakSelf presentFirstRunSetupIfNeeded];
+        });
+        return;
+    }
+    self.setupPresented = YES;
+    NCLRSetupController *setup = [[NCLRSetupController alloc] init];
+    setup.modalPresentationStyle = UIModalPresentationFullScreen;
+    __weak typeof(self) weakSelf = self;
+    setup.onFinish = ^(BOOL openTouchSettings) {
+        weakSelf.setupPresented = NO;
+        if (openTouchSettings) [weakSelf showPage:6];
+    };
+    [self presentViewController:setup animated:!UIAccessibilityIsReduceMotionEnabled() completion:nil];
 }
 
 - (void)showPage:(NSInteger)page {
@@ -12497,6 +13403,10 @@ static void NCLRWarmUpNetwork(void) {
     self.networkPromptPending = NO;
     NCLRWarmUpNetwork();
     [[NCLRLocalNetworkPermission shared] askOnFirstLaunch];
+    UIViewController *root = self.window.rootViewController;
+    if ([root isKindOfClass:NCLRRootController.class]) {
+        [(NCLRRootController *)root presentFirstRunSetupIfNeeded];
+    }
 }
 
 // A system overlay can leave the home indicator visible without recreating

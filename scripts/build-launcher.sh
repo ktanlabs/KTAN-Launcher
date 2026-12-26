@@ -91,6 +91,7 @@ sources = [
     root / "patches/nclr-mob-navigation-mode.patch",
     root / "patches/nclr-english-fixes.patch",
     root / "patches/nclr-touch-ride-offhand.patch",
+    root / "patches/nclr-pack-prompt-input.patch",
     root / "patches/nclr-ios-terrain-memory.patch",
     root / "patches/nclr-custom-mob-controls.patch",
     root / "patches/nclr-placement-input.patch",

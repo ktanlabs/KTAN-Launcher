@@ -766,6 +766,12 @@ TOUCH_RIDE_PATCH="$ROOT/patches/nclr-touch-ride-offhand.patch"
 if ! apply_horizon_patch --reverse --check "$TOUCH_RIDE_PATCH" 2>/dev/null; then
     apply_horizon_patch "$TOUCH_RIDE_PATCH"
 fi
+# Server resource-pack prompts and the reload overlay own touches and the
+# virtual mouse, and the on-screen controls stay out of their way.
+PACK_PROMPT_INPUT_PATCH="$ROOT/patches/nclr-pack-prompt-input.patch"
+if ! apply_horizon_patch --reverse --check "$PACK_PROMPT_INPUT_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$PACK_PROMPT_INPUT_PATCH"
+fi
 python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 
 # The two standalone source directories belong to the new protocol layer.

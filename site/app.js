@@ -158,14 +158,74 @@
     .map((p) => (typeof p === "string" ? p : (p && (p.name_clean || p.name)) || ""))
     .filter(Boolean);
 
+  const SRV_HOST_FALLBACK = SERVER;
+  const SRV_TTL = 10 * 60 * 1000;
+  let srvCache = null;
+
+  async function fetchWithTimeout(url, options, ms) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ms);
+    try {
+      return await fetch(url, { ...options, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // Sunucu SRV kaydını her tarayıcının erişebildiği DNS-over-HTTPS uçlarından
+  // çöz. Sağlayıcılara alan adı yerine gerçek hedef:port sorulur; böylece
+  // önbellekteki eski "çevrimiçi" yanıtı sunucu kapandıktan sonra da kalmasın.
+  async function resolveServerTarget() {
+    if (srvCache && Date.now() - srvCache.at < SRV_TTL) return srvCache.value;
+    const resolvers = [
+      `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(`_minecraft._tcp.${SERVER}`)}&type=SRV`,
+      `https://dns.google/resolve?name=${encodeURIComponent(`_minecraft._tcp.${SERVER}`)}&type=SRV`,
+    ];
+    let found = null;
+    for (const url of resolvers) {
+      try {
+        const res = await fetchWithTimeout(url, { headers: { Accept: "application/dns-json" } }, 4000);
+        if (!res.ok) continue;
+        const data = await res.json();
+        const answer = (Array.isArray(data.Answer) ? data.Answer : [])
+          .find((a) => a && a.type === 33 && typeof a.data === "string");
+        if (!answer) continue;
+        const parts = answer.data.trim().split(/\s+/);
+        if (parts.length < 4) continue;
+        const port = Number(parts[2]);
+        const host = parts[3].replace(/\.$/, "");
+        if (!host || !Number.isInteger(port) || port < 1 || port > 65535) continue;
+        found = { host, port, target: `${host}:${port}` };
+        break;
+      } catch {
+        /* Sıradaki çözümleyiciyi dene. */
+      }
+    }
+    if (!found) found = { host: SRV_HOST_FALLBACK, port: SRV_PORT, target: `${SRV_HOST_FALLBACK}:${SRV_PORT}` };
+    srvCache = { at: Date.now(), value: found };
+    return found;
+  }
+
+  const isStale = (d, retrievedAt, cacheHit) => {
+    if (cacheHit === true) {
+      if (!Number.isFinite(retrievedAt) || retrievedAt <= 0) return true;
+      const ms = retrievedAt < 1e12 ? retrievedAt * 1000 : retrievedAt;
+      return Date.now() - ms > 45000;
+    }
+    if (cacheHit === false) return false;
+    return false;
+  };
+
   const PROVIDERS = [
     {
       name: "mcsrvstat",
-      url: `https://api.mcsrvstat.us/3/${SERVER}`,
+      build: (target) => `https://api.mcsrvstat.us/3/${target}`,
       parse(d) {
-        if (d.online !== true) return { online: false };
+        const stale = isStale(d, Number(d.debug?.cachetime) || 0, d.debug?.cachehit);
+        if (d.online !== true) return { online: false, stale };
         return {
           online: true,
+          stale,
           players: d.players?.online,
           max: d.players?.max,
           version: typeof d.version === "string" ? d.version : "",
@@ -178,11 +238,12 @@
     },
     {
       name: "mc-status",
-      url: `https://api.mc-status.com/v1/status/java/${SERVER}`,
+      build: (target) => `https://api.mc-status.com/v1/status/java/${target}`,
       parse(d) {
-        if (d.online !== true) return { online: false };
+        if (d.online !== true) return { online: false, stale: false };
         return {
           online: true,
+          stale: false,
           players: d.players?.online,
           max: d.players?.max,
           version: d.version?.name || "",
@@ -195,11 +256,13 @@
     },
     {
       name: "mcstatus",
-      url: `https://api.mcstatus.io/v2/status/java/${SERVER}:${SRV_PORT}`,
+      build: (target) => `https://api.mcstatus.io/v2/status/java/${target}`,
       parse(d) {
-        if (d.online !== true) return { online: false };
+        const stale = isStale(d, Number(d.retrieved_at), d.debug?.cachehit);
+        if (d.online !== true) return { online: false, stale };
         return {
           online: true,
+          stale,
           players: d.players?.online,
           max: d.players?.max,
           version: d.version?.name_clean || d.version?.name_raw || "",
@@ -213,11 +276,15 @@
   ];
 
   async function checkProviders() {
+    const { target } = await resolveServerTarget();
     const results = await Promise.allSettled(PROVIDERS.map(async (p) => {
-      const res = await fetch(p.url, { headers: { Accept: "application/json" }, cache: "no-store" });
+      const res = await fetchWithTimeout(p.build(encodeURI(target)), {
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+      }, 7000);
       if (!res.ok) {
         // 400/404: adres yok veya herkese açık değil; sunucu kapalı sayılır.
-        if (res.status === 400 || res.status === 404) return { online: false, definitive: true, ping: null };
+        if (res.status === 400 || res.status === 404) return { online: false, definitive: true, stale: false, ping: null };
         throw new Error(`HTTP ${res.status}`);
       }
       const data = await res.json();
@@ -227,17 +294,27 @@
     const answers = results
       .filter((r) => r.status === "fulfilled" && r.value)
       .map((r) => r.value);
-    const online = answers.find((r) => r.online === true);
-
-    if (online) {
-      const pings = answers.map((r) => r.ping).filter((v) => typeof v === "number" && v > 0);
+    const fresh = answers.filter((a) => !a.stale);
+    const freshOnline = fresh.find((a) => a.online === true);
+    const freshOffline = fresh.some((a) => a.online === false);
+    const anyOffline = answers.some((a) => a.online === false);
+    const pickOnline = (answer) => {
+      const pings = fresh
+        .filter((a) => a.online === true)
+        .map((a) => a.ping)
+        .filter((v) => typeof v === "number" && v > 0);
       return {
         state: "online",
-        data: online,
-        ping: typeof online.ping === "number" && online.ping > 0 ? online.ping : (pings[0] ?? null),
+        data: answer,
+        ping: typeof answer.ping === "number" && answer.ping > 0 ? answer.ping : (pings[0] ?? null),
       };
-    }
-    if (answers.some((r) => r.online === false)) return { state: "offline" };
+    };
+
+    // Taze bir "çevrimdışı" yanıtı, önbellekten gelen eski "çevrimiçi" yanıtını yener.
+    if (freshOnline) return pickOnline(freshOnline);
+    if (freshOffline) return { state: "offline" };
+    if (anyOffline) return { state: "offline" };
+    // Yalnızca bayat "çevrimiçi" yanıtlar varsa çevrimiçi gösterme.
     return { state: "error" };
   }
 
@@ -342,6 +419,12 @@
   setInterval(() => {
     if (document.visibilityState === "visible") refreshStatus();
   }, 60000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") refreshStatus();
+  });
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) refreshStatus();
+  });
 
   /* ---------- Launcher sürüm bilgisi (GitHub) ---------- */
   const applyRelease = (rel) => {
