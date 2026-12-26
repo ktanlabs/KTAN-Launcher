@@ -4,14 +4,14 @@
          if !self.touch.settings.experimental_pixel_touch {
              return;
          }
-+        let main_id = self.held().map(|stack| (*stack.item).clone());
-+        let off_id = self.offhand.as_ref().map(|stack| (*stack.item).clone());
-+        let off_uses = off_id.as_ref().is_some_and(|id| {
++        let main_id = self.held().map(|stack| stack.item.to_string());
++        let off_id = self.offhand.as_ref().map(|stack| stack.item.to_string());
++        let off_uses = off_id.as_deref().is_some_and(|id| {
 +            id == "minecraft:shield"
 +                || id.ends_with("firework_rocket")
 +                || touch::item_uses_on_tap(id)
 +        });
-+        let main_mines = main_id.as_ref().is_some_and(|id| {
++        let main_mines = main_id.as_deref().is_some_and(|id| {
 +            id.contains("pickaxe") || id.contains("shovel") || id.contains("_axe") || id.contains("hoe")
 +        });
 +        let riding = self.riding.is_some();
