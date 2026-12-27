@@ -1602,5 +1602,11 @@
   "ui.xsts.authentication.failed.account.may": "XSTS authentication failed (the account may not have Minecraft: Java Edition)",
   "ui.you.can.also.copy.the": "You can also copy the PNG or ANI file to \"My iPhone/iPad → KTAN Launcher → cursor-styles\" in \"Files,\" then return and select it from the top menu.",
   "ui.you.need.to.configure.your": "You need to configure your own Azure Client ID to log in",
-  "ui.your.xbox.live.authorization.has": "Your Xbox Live authorization has expired. Please log in again."
+  "ui.your.xbox.live.authorization.has": "Your Xbox Live authorization has expired. Please log in again.",
+  "ui.setup.choose.movement.title": "How do you want to move?",
+  "ui.setup.choose.interaction.title": "Crosshair or touch?",
+  "ui.setup.choose.interface.title": "Mouse or tap?",
+  "ui.setup.step.movement": "Movement",
+  "ui.setup.step.interaction": "Interaction",
+  "ui.setup.step.interface": "Interface"
 }

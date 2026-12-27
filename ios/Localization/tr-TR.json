@@ -1602,5 +1602,11 @@
   "ui.xsts.authentication.failed.account.may": "XSTS kimlik doğrulaması başarısız oldu (Hesapta Minecraft: Java Edition bulunmuyor olabilir)",
   "ui.you.can.also.copy.the": "Ayrıca, \"Dosyalar\"da PNG veya ANI'yi \"iPhone'um/iPad'im → KTAN Launcher → imleç-stilleri\"ne kopyalayabilir ve geri döndükten sonra üst menüden seçebilirsiniz.",
   "ui.you.need.to.configure.your": "Oturum açmak için kendi Azure İstemci Kimliğinizi yapılandırmanız gerekir",
-  "ui.your.xbox.live.authorization.has": "Xbox Live yetkilendirmesi süresi doldu. Lütfen yeniden oturum açın."
+  "ui.your.xbox.live.authorization.has": "Xbox Live yetkilendirmesi süresi doldu. Lütfen yeniden oturum açın.",
+  "ui.setup.choose.movement.title": "How do you want to move?",
+  "ui.setup.choose.interaction.title": "Crosshair or touch?",
+  "ui.setup.choose.interface.title": "Mouse or tap?",
+  "ui.setup.step.movement": "Movement",
+  "ui.setup.step.interaction": "Interaction",
+  "ui.setup.step.interface": "Interface"
 }

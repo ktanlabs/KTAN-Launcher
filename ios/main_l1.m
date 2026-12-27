@@ -11043,6 +11043,9 @@ static BOOL NCLRSetupApplyChoice(NCLRSetupChoice choice, NSString **failureMessa
 @interface NCLRSetupController ()
 @property (nonatomic, assign) NCLRSetupChoice choice;
 @property (nonatomic, assign) NSInteger step;
+@property (nonatomic, assign) NSInteger movementChoice;
+@property (nonatomic, assign) NSInteger interactionChoice;
+@property (nonatomic, assign) NSInteger interfaceChoice;
 @property (nonatomic, assign) BOOL finished;
 @property (nonatomic, strong) CAGradientLayer *glow;
 @property (nonatomic, strong) UILabel *eyebrowLabel;
@@ -11076,6 +11079,9 @@ static BOOL NCLRSetupApplyChoice(NCLRSetupChoice choice, NSString **failureMessa
     [super viewDidLoad];
     self.view.backgroundColor = NCLRCanvas();
     self.choice = NCLRSetupChoiceTouchpadJoystick;
+    self.movementChoice = 0;
+    self.interactionChoice = 0;
+    self.interfaceChoice = 0;
     self.haptics = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
     [self.haptics prepare];
 
@@ -11155,7 +11161,7 @@ static BOOL NCLRSetupApplyChoice(NCLRSetupChoice choice, NSString **failureMessa
     self.progress.distribution = UIStackViewDistributionFillEqually;
     self.progress.spacing = 6.0;
     NSMutableArray<UIView *> *bars = [NSMutableArray array];
-    for (NSInteger index = 0; index < 2; index++) {
+    for (NSInteger index = 0; index < 3; index++) {
         UIView *bar = [[UIView alloc] init];
         bar.layer.cornerRadius = 1.5;
         bar.layer.cornerCurve = kCACornerCurveContinuous;
@@ -11259,7 +11265,10 @@ static BOOL NCLRSetupApplyChoice(NCLRSetupChoice choice, NSString **failureMessa
 }
 
 - (void)updateChrome {
-    NSString *eyebrow = self.step == 0 ? NCLRT(@"ui.setup.step.choose") : NCLRT(@"ui.setup.step.guide");
+    NSString *eyebrow;
+    if (self.step == 0) eyebrow = NCLRT(@"ui.setup.step.movement");
+    else if (self.step == 1) eyebrow = NCLRT(@"ui.setup.step.interaction");
+    else eyebrow = NCLRT(@"ui.setup.step.interface");
     self.eyebrowLabel.attributedText = [[NSAttributedString alloc] initWithString:eyebrow.uppercaseString
         attributes:@{NSKernAttributeName : @0.8,
                      NSFontAttributeName : [UIFont systemFontOfSize:9.5 weight:UIFontWeightBold]}];
@@ -11267,11 +11276,11 @@ static BOOL NCLRSetupApplyChoice(NCLRSetupChoice choice, NSString **failureMessa
         self.progressBars[index].backgroundColor = index == (NSUInteger)self.step
             ? NCLRAccent() : [NCLRSetupSecondaryText() colorWithAlphaComponent:0.22];
     }
-    [self.primaryButton setTitle:(self.step == 0 ? NCLRT(@"ui.setup.continue") : NCLRT(@"ui.setup.finish"))
+    [self.primaryButton setTitle:(self.step < 2 ? NCLRT(@"ui.setup.continue") : NCLRT(@"ui.setup.finish"))
                         forState:UIControlStateNormal];
-    self.primaryButton.accessibilityIdentifier = self.step == 0 ? @"nclr.setup.continue" : @"nclr.setup.finish";
+    self.primaryButton.accessibilityIdentifier = self.step < 2 ? @"nclr.setup.continue" : @"nclr.setup.finish";
     self.secondaryButton.hidden = self.step == 0;
-    self.skipButton.hidden = self.step == 1;
+    self.skipButton.hidden = self.step == 2;
 }
 
 - (void)rebuildContent:(NSInteger)direction {
@@ -11279,7 +11288,7 @@ static BOOL NCLRSetupApplyChoice(NCLRSetupChoice choice, NSString **failureMessa
         [self.contentStack removeArrangedSubview:view];
         [view removeFromSuperview];
     }
-    if (self.step == 0) {
+    if (self.step <= 2) {
         [self buildChoiceStep];
     } else {
         [self buildGuideStep];
@@ -11296,8 +11305,30 @@ static BOOL NCLRSetupApplyChoice(NCLRSetupChoice choice, NSString **failureMessa
     }
 }
 
+- (NSArray<NSNumber *> *)choicesForStep:(NSInteger)step {
+    if (step == 0) return @[@(NCLRSetupChoiceTouchpadJoystick), @(NCLRSetupChoiceTouchpadDpad), @(NCLRSetupChoiceKeypad)];
+    if (step == 1) return @[@(NCLRSetupChoiceTouchpadJoystick), @(NCLRSetupChoiceTouchpadDpad)];
+    return @[@(NCLRSetupChoiceTouchpadJoystick), @(NCLRSetupChoiceVirtualMouse), @(NCLRSetupChoiceExternalMouse)];
+}
+
+- (NCLRSetupChoice)selectedChoiceForStep:(NSInteger)step {
+    if (step == 0) {
+        if (self.movementChoice == 1) return NCLRSetupChoiceTouchpadDpad;
+        if (self.movementChoice == 2) return NCLRSetupChoiceKeypad;
+        return NCLRSetupChoiceTouchpadJoystick;
+    }
+    if (step == 1) {
+        return self.interactionChoice == 1 ? NCLRSetupChoiceTouchpadDpad : NCLRSetupChoiceTouchpadJoystick;
+    }
+    if (self.interfaceChoice == 1) return NCLRSetupChoiceVirtualMouse;
+    if (self.interfaceChoice == 2) return NCLRSetupChoiceExternalMouse;
+    return NCLRSetupChoiceTouchpadJoystick;
+}
+
 - (void)buildChoiceStep {
-    UILabel *title = NCLRSetupLabel(NCLRT(@"ui.setup.choose.title"), 26.0, UIFontWeightBold,
+    NSString *titleKey = self.step == 0 ? @"ui.setup.choose.movement.title" :
+                        (self.step == 1 ? @"ui.setup.choose.interaction.title" : @"ui.setup.choose.interface.title");
+    UILabel *title = NCLRSetupLabel(NCLRT(titleKey), 26.0, UIFontWeightBold,
                                     NCLRSetupPrimaryText(), 0);
     title.accessibilityTraits = UIAccessibilityTraitHeader;
     [self.contentStack addArrangedSubview:title];
@@ -11309,11 +11340,13 @@ static BOOL NCLRSetupApplyChoice(NCLRSetupChoice choice, NSString **failureMessa
     [self.contentStack setCustomSpacing:13.0 afterView:subtitle];
 
     NSMutableArray<NCLRSetupOptionCard *> *cards = [NSMutableArray array];
-    for (NSInteger index = NCLRSetupChoiceTouchpadJoystick;
-         index <= NCLRSetupChoiceExternalMouse; index++) {
-        NCLRSetupOptionCard *card = [[NCLRSetupOptionCard alloc] initWithChoice:(NCLRSetupChoice)index];
+    NSArray<NSNumber *> *choices = [self choicesForStep:self.step];
+    NCLRSetupChoice selected = [self selectedChoiceForStep:self.step];
+    for (NSNumber *number in choices) {
+        NCLRSetupChoice choice = (NCLRSetupChoice)number.integerValue;
+        NCLRSetupOptionCard *card = [[NCLRSetupOptionCard alloc] initWithChoice:choice];
         [card addTarget:self action:@selector(optionTapped:) forControlEvents:UIControlEventTouchUpInside];
-        [card setChosen:index == (NSInteger)self.choice animated:NO];
+        [card setChosen:choice == selected animated:NO];
         [self.contentStack addArrangedSubview:card];
         [cards addObject:card];
     }
@@ -11475,6 +11508,17 @@ static BOOL NCLRSetupApplyChoice(NCLRSetupChoice choice, NSString **failureMessa
 - (void)optionTapped:(NCLRSetupOptionCard *)sender {
     if (self.choice == sender.choice) return;
     self.choice = sender.choice;
+    if (self.step == 0) {
+        if (sender.choice == NCLRSetupChoiceTouchpadDpad) self.movementChoice = 1;
+        else if (sender.choice == NCLRSetupChoiceKeypad) self.movementChoice = 2;
+        else self.movementChoice = 0;
+    } else if (self.step == 1) {
+        self.interactionChoice = (sender.choice == NCLRSetupChoiceTouchpadDpad) ? 1 : 0;
+    } else {
+        if (sender.choice == NCLRSetupChoiceVirtualMouse) self.interfaceChoice = 1;
+        else if (sender.choice == NCLRSetupChoiceExternalMouse) self.interfaceChoice = 2;
+        else self.interfaceChoice = 0;
+    }
     [self.haptics impactOccurred];
     for (NCLRSetupOptionCard *card in self.cards) {
         [card setChosen:card.choice == self.choice animated:YES];
@@ -11483,8 +11527,8 @@ static BOOL NCLRSetupApplyChoice(NCLRSetupChoice choice, NSString **failureMessa
 }
 
 - (void)primaryTapped {
-    if (self.step == 0) {
-        self.step = 1;
+    if (self.step < 2) {
+        self.step += 1;
         [self.haptics impactOccurred];
         [self rebuildContent:1];
         [self updateChrome];
@@ -11509,6 +11553,15 @@ static BOOL NCLRSetupApplyChoice(NCLRSetupChoice choice, NSString **failureMessa
 
 - (void)finishSetup {
     if (self.finished) return;
+    if (self.interfaceChoice != 0) {
+        self.choice = (self.interfaceChoice == 2) ? NCLRSetupChoiceExternalMouse : NCLRSetupChoiceVirtualMouse;
+    } else if (self.movementChoice == 2) {
+        self.choice = NCLRSetupChoiceKeypad;
+    } else if (self.movementChoice == 1) {
+        self.choice = NCLRSetupChoiceTouchpadDpad;
+    } else {
+        self.choice = NCLRSetupChoiceTouchpadJoystick;
+    }
     NSString *failure = nil;
     if (!NCLRSetupApplyChoice(self.choice, &failure)) {
         [self showFailure:failure];
