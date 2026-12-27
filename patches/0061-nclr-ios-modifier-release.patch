@@ -63,7 +63,7 @@ index cbaaf5c..b878ffa 100644
          if outside {
              // slotId -999: an empty hand throws nothing; a carried stack
              // starts a drag whose release drops it.
-@@ -325,7 +350,11 @@ impl Game<'_> {
+@@ -325,7 +350,12 @@ impl Game<'_> {
      /// and a sneak the key no longer held: #4166's in-game report), so a
      /// cached key set is not vanilla's answer.
      pub(super) fn has_shift_down(&self) -> bool {
@@ -73,6 +73,7 @@ index cbaaf5c..b878ffa 100644
 +            self.physical_keys.contains(&KeyCode::ShiftLeft),
 +            self.physical_keys.contains(&KeyCode::ShiftRight),
 +        ) || self.touchpad_modifiers.shift_key()
++            || self.keys.held(Mapping::Sneak)
      }
      /// The same live word for Control (`InputWithModifiers.hasControlDown`).
      pub(super) fn has_control_down(&self) -> bool {

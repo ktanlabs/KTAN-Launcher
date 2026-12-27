@@ -35112,7 +35112,7 @@ index 91610c32e635f712f899a83acb3c56eeffedb48c..aafffa0334d4c5ec385f5e9ca8ed8bb1
          let mut allowed = true;
          self.menu_session(|menu, _, to_menu| {
              allowed = to_menu(slot).is_none_or(|i| menu.can_take_for_pick_all(i));
-@@ -294,11 +319,15 @@ impl Game<'_> {
+@@ -294,11 +319,16 @@ impl Game<'_> {
      /// and a sneak the key no longer held: #4166's in-game report), so a
      /// cached key set is not vanilla's answer.
      pub(super) fn has_shift_down(&self) -> bool {
@@ -35122,6 +35122,7 @@ index 91610c32e635f712f899a83acb3c56eeffedb48c..aafffa0334d4c5ec385f5e9ca8ed8bb1
 +            self.physical_keys.contains(&KeyCode::ShiftLeft),
 +            self.physical_keys.contains(&KeyCode::ShiftRight),
 +        ) || self.touchpad_modifiers.shift_key()
++            || self.keys.held(Mapping::Sneak)
      }
      /// The same live word for Control (`InputWithModifiers.hasControlDown`).
      pub(super) fn has_control_down(&self) -> bool {

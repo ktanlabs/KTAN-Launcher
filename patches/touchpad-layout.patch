@@ -1354,7 +1354,7 @@ index 5a04853..cbaaf5c 100644
      /// cached key set is not vanilla's answer.
      pub(super) fn has_shift_down(&self) -> bool {
 -        self.modifiers.shift_key()
-+        self.input_modifiers().shift_key()
++        self.input_modifiers().shift_key() || self.keys.held(Mapping::Sneak)
      }
      /// The same live word for Control (`InputWithModifiers.hasControlDown`).
      pub(super) fn has_control_down(&self) -> bool {

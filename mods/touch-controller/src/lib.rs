@@ -629,7 +629,7 @@ impl Hooks for TouchController {
                             + (event.point[1] - tap.at[1]).abs();
                         if moved < 0.02 {
                             event.cancelled = true;
-                            Self::run(host, vec![Effect::Click("key.attack")]);
+                            Self::run(host, vec![Effect::Click("key.use")]);
                         }
                     }
                 }
