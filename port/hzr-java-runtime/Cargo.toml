@@ -1,0 +1,17 @@
+[package]
+name = "hzr-java-runtime"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Bounded, portable interpreter for client mod callbacks"
+
+[dependencies]
+hzr-bytecode = { path = "../hzr-bytecode" }
+
+[target.'cfg(target_vendor = "apple")'.dependencies]
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSDate", "NSLocale", "NSObject", "NSString", "NSTimeZone"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-registry = "0.101.0"
+
+[workspace]

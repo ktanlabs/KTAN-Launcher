@@ -1,0 +1,14 @@
+[package]
+name = "hzr-fabric-runtime"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Fabric client bindings and portable mod behaviour data"
+
+[dependencies]
+hzr-java-runtime = { path = "../hzr-java-runtime" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision"] }
+toml = "1"
+
+[workspace]

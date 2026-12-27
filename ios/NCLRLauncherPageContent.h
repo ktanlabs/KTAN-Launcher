@@ -4,6 +4,17 @@ NS_ASSUME_NONNULL_BEGIN
 
 @class NCLRAccountPalette;
 
+@interface NCLRSemanticReview : NSObject
++ (UIViewController *)controllerWithHome:(NSString *)home
+                                profile:(NSString *)profile
+                               failures:(NSArray<NSString *> *)failures
+                                 accent:(UIColor *)accent
+                                 action:(void (^)(NSString *))action;
++ (void)reloadHome:(NSString *)home profile:(NSString *)profile completion:(void (^)(NSString * _Nullable))completion;
++ (BOOL)isBusyForHome:(NSString *)home;
++ (void)clearAbandonedActivities;
+@end
+
 @interface NCLRLauncherPageContent : NSObject
 @property (nonatomic, readonly) UIViewController *controller;
 - (instancetype)initWithPage:(NSString *)page
@@ -14,6 +25,9 @@ NS_ASSUME_NONNULL_BEGIN
 + (void)resetHomeAppearance;
 + (nullable NSURL *)customVirtualCursorURL;
 + (nullable NSURL *)builtinVirtualCursorURL;
++ (UIViewController *)makeInstanceEditorWithValues:(NSDictionary<NSString *, id> *)values
+                                             colors:(NSDictionary<NSString *, UIColor *> *)colors
+                                             action:(void (^)(NSString *name, NSDictionary<NSString *, id> *values))action;
 + (NSInteger)virtualCursorPoints;
 - (void)updateValues:(NSDictionary<NSString *, id> *)values;
 @end

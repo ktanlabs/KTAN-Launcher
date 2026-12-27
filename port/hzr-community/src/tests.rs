@@ -189,16 +189,16 @@ fn registry_file_names_accept_unicode_but_not_paths() {
     let mut client = Client::open(settings(&temp)).unwrap();
     let mut entry = project(CONTENT, &bytes);
     entry["versions"][0]["file"]["name"] = json!("../最终之剑.hmod");
-    assert!(
-        client
-            .accept(snapshot(1, vec![entry], vec![]))
-            .unwrap_err()
-            .contains("invalid metadata")
-    );
+    client.accept(snapshot(1, vec![entry], vec![])).unwrap();
+    assert!(client.snapshot.as_ref().unwrap().projects.is_empty());
+    assert_eq!(client.snapshot.as_ref().unwrap().quarantined.len(), 1);
+    assert!(client.snapshot.as_ref().unwrap().quarantined[0]
+        .reason
+        .contains("file.name"));
 }
 
 #[test]
-fn registry_accepts_large_packages_up_to_64_mib_and_rejects_over_limit() {
+fn registry_accepts_large_packages_up_to_limit_and_isolates_oversized() {
     let bytes = package::test_archive(CONTENT);
     let mut entry = project(CONTENT, &bytes);
 
@@ -218,15 +218,106 @@ fn registry_accepts_large_packages_up_to_64_mib_and_rejects_over_limit() {
         .unwrap();
     assert_eq!(boundary.snapshot.as_ref().unwrap().revision, 1);
 
-    // One byte over the cap keeps the last valid snapshot.
+    // One byte over the cap quarantines only that release and still accepts
+    // the newer signed revision.
     entry["versions"][0]["file"]["size"] = json!(registry::MAX_PACKAGE + 1);
-    assert!(
-        boundary
-            .accept(snapshot(2, vec![entry], vec![]))
-            .unwrap_err()
-            .contains("file.size=67108865 bytes, expected 1..=67108864")
-    );
-    assert_eq!(boundary.snapshot.as_ref().unwrap().revision, 1);
+    boundary
+        .accept(snapshot(2, vec![entry], vec![]))
+        .unwrap();
+    let snapshot = boundary.snapshot.as_ref().unwrap();
+    assert_eq!(snapshot.revision, 2);
+    assert!(snapshot.projects.is_empty());
+    assert!(snapshot.quarantined[0]
+        .reason
+        .contains(&format!("file.size={}", registry::MAX_PACKAGE + 1)));
+}
+
+#[test]
+fn malformed_release_keeps_valid_sibling() {
+    let bytes = package::test_archive(CONTENT);
+    let mut entry = project(CONTENT, &bytes);
+    let mut bad = entry["versions"][0].clone();
+    bad["version"] = json!("1.0.1");
+    bad["file"]["size"] = json!("invalid");
+    entry["versions"].as_array_mut().unwrap().push(bad);
+    let temp = tempfile::tempdir().unwrap();
+    let mut client = Client::open(settings(&temp)).unwrap();
+    client.accept(snapshot(1, vec![entry], vec![])).unwrap();
+    let current = client.snapshot.as_ref().unwrap();
+    assert_eq!(current.projects[0].versions.len(), 1);
+    assert_eq!(current.projects[0].versions[0].version, "1.0.0");
+    assert_eq!(current.quarantined.len(), 1);
+    assert_eq!(current.quarantined[0].version.as_deref(), Some("1.0.1"));
+}
+
+#[test]
+fn one_bad_release_does_not_block_other_projects() {
+    let bytes = package::test_archive(CONTENT);
+    let mut good = project(CONTENT, &bytes);
+    good["id"] = json!("good-controls");
+    good["internalId"] = json!("good_controller");
+    good["versions"][0]["file"]["id"] = json!("good-file");
+    good["versions"][0]["file"]["url"] = json!("https://nclauncher.top/files/good-file");
+
+    let mut bad = project(CONTENT, &bytes);
+    bad["id"] = json!("bad-controls");
+    bad["internalId"] = json!("bad_controller");
+    bad["versions"][0]["file"]["id"] = json!("bad-file");
+    bad["versions"][0]["file"]["url"] = json!("https://nclauncher.top/files/bad-file");
+    bad["versions"][0]["file"]["name"] = json!("tacz(7).hmod");
+
+    let temp = tempfile::tempdir().unwrap();
+    let mut client = Client::open(settings(&temp)).unwrap();
+    client
+        .accept(snapshot(1, vec![good, bad], vec![]))
+        .unwrap();
+    let snapshot = client.snapshot.as_ref().unwrap();
+    assert_eq!(snapshot.projects.len(), 1);
+    assert_eq!(snapshot.projects[0].id, "good-controls");
+    assert!(snapshot.quarantined.iter().any(|entry| {
+        entry.project_id == "bad-controls" && entry.reason.contains("file.name")
+    }));
+}
+
+#[test]
+fn replaced_release_is_isolated_without_blocking_other_projects() {
+    let bytes = package::test_archive(CONTENT);
+    let stable = || {
+        let mut entry = project(CONTENT, &bytes);
+        entry["id"] = json!("stable-controls");
+        entry["internalId"] = json!("stable_controller");
+        entry["versions"][0]["file"]["id"] = json!("stable-file");
+        entry["versions"][0]["file"]["url"] = json!("https://nclauncher.top/files/stable-file");
+        entry
+    };
+    let other = || {
+        let mut entry = project(CONTENT, &bytes);
+        entry["id"] = json!("other-controls");
+        entry["internalId"] = json!("other_controller");
+        entry["versions"][0]["file"]["id"] = json!("other-file");
+        entry["versions"][0]["file"]["url"] = json!("https://nclauncher.top/files/other-file");
+        entry
+    };
+
+    let temp = tempfile::tempdir().unwrap();
+    let mut client = Client::open(settings(&temp)).unwrap();
+    client
+        .accept(snapshot(1, vec![stable(), other()], vec![]))
+        .unwrap();
+
+    let mut replaced = stable();
+    replaced["versions"][0]["file"]["sha256"] = json!("b".repeat(64));
+    client
+        .accept(snapshot(2, vec![replaced, other()], vec![]))
+        .unwrap();
+    let snapshot = client.snapshot.as_ref().unwrap();
+    assert_eq!(snapshot.projects.len(), 1);
+    assert_eq!(snapshot.projects[0].id, "other-controls");
+    assert!(snapshot.quarantined.iter().any(|entry| {
+        entry.project_id == "stable-controls"
+            && entry.version.as_deref() == Some("1.0.0")
+            && entry.reason.contains("removed or replaced")
+    }));
 }
 
 #[test]
@@ -430,7 +521,10 @@ fn signed_relations_can_reference_local_mods_without_a_project_id() {
     assert!(client.execute(plan()).unwrap_err().contains("incompatible mod local_mod"));
 
     entry["versions"][0]["conflicts"][0]["internalId"] = Value::Null;
-    assert!(client.accept(snapshot(5, vec![entry], vec![revoked])).unwrap_err().contains("invalid relation"));
+    client.accept(snapshot(5, vec![entry], vec![revoked])).unwrap();
+    let current = client.snapshot.as_ref().unwrap();
+    assert!(current.projects.is_empty());
+    assert!(current.quarantined.iter().any(|q| q.reason.contains("relation")));
 }
 
 #[test]
@@ -521,10 +615,9 @@ fn installs_releases_with_different_target_versions_and_flags_local_rows() {
     client.execute(install_command("plan", &bytes, &stage, None)).unwrap();
     client.execute(install_command("verifyDownload", &bytes, &stage, None)).unwrap();
     client.execute(install_command("install", &bytes, &stage, None)).unwrap();
-    assert_eq!(
-        client.execute(Command::Inventory).unwrap()["versionMismatches"],
-        json!(["touch_controller.hmod"])
-    );
+    let inventory = client.execute(Command::Inventory).unwrap();
+    assert_eq!(inventory["versionMismatches"], json!(["touch_controller.hmod"]));
+    assert_eq!(inventory["versionMismatchIds"], json!(["touch_controller"]));
 }
 
 #[test]
@@ -793,4 +886,54 @@ fn verified_update_replaces_the_existing_file_and_preserves_enablement() {
         fs::read_to_string(game.join(mod_list::FILE)).unwrap(),
         "mod.touch_controller:true\n"
     );
+}
+
+#[test]
+fn java_mod_directory_matches_engine_discovery() {
+    use mod_list::JavaProfile::{V1_21_1, V26_3};
+    let home = tempfile::tempdir().unwrap();
+    let home = home.path();
+    let normal = home.join(mod_list::DIR);
+    let previous = home.join(mod_list::JAVA_DIR);
+    let mut packages = Vec::new();
+    for profile in [V26_3, V1_21_1] {
+        let dir = profile.directory(home);
+        fs::create_dir_all(&dir).unwrap();
+        let suffix = if profile == V26_3 { "" } else { " (1.21.1)" };
+        let bytes = package::test_archive(&format!(
+            "{}description='Imported from a Fabric JAR for Java Native Server{suffix}'\n",
+            CONTENT.replace("touch_controller", "fabric_test")
+        ));
+        let jar = dir.join("renamed.hmod");
+        fs::write(&jar, &bytes).unwrap();
+        fs::write(dir.join("unrelated.hmod"), package::test_archive(CONTENT)).unwrap();
+        fs::write(dir.join("old.hmod.bak"), bytes).unwrap();
+        fs::write(dir.join(mod_list::FILE), format!("mod.fabric_test:{}\n", profile == V26_3)).unwrap();
+        packages.push(jar);
+    }
+    let check = |profile, mut expected: Vec<std::path::PathBuf>| {
+        mod_list::set_java_native_profile(profile);
+        expected.sort();
+        let inventory = package::Inventory::scan(home).unwrap();
+        assert_eq!(inventory.enabled.contains("fabric_test"), profile == Some(V26_3));
+        let mut paths: Vec<_> = inventory.items.into_iter().map(|item| item.path).collect();
+        paths.sort();
+        assert_eq!(paths, expected);
+        assert_eq!(horizon_mod_package::find(&normal), expected);
+    };
+    check(None, vec![]);
+    check(Some(V26_3), vec![packages[0].clone()]);
+    check(Some(V1_21_1), vec![packages[1].clone()]);
+    fs::create_dir(&normal).unwrap();
+    let regular = normal.join("renamed.hmod");
+    fs::write(&regular, package::test_archive(CONTENT)).unwrap();
+    let legacy = normal.join("legacy.hmod");
+    fs::rename(&packages[0], &legacy).unwrap();
+    check(Some(V26_3), vec![regular.clone(), legacy.clone()]);
+    check(Some(V1_21_1), vec![regular.clone(), packages[1].clone()]);
+    let unmoved = previous.join("legacy.hmod");
+    fs::rename(legacy, &unmoved).unwrap();
+    check(Some(V26_3), vec![regular.clone(), unmoved]);
+    check(Some(V1_21_1), vec![regular.clone(), packages[1].clone()]);
+    check(None, vec![regular]);
 }
