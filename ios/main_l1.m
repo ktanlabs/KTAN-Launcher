@@ -11479,7 +11479,7 @@ static BOOL NCLRSetupApplyChoice(NCLRSetupChoice choice, NSString **failureMessa
     for (NCLRSetupOptionCard *card in self.cards) {
         [card setChosen:card.choice == self.choice animated:YES];
     }
-    UIAccessibilityPostNotification(UIAccessibilitySelectionChangedNotification, sender);
+    UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, sender);
 }
 
 - (void)primaryTapped {
