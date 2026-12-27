@@ -187,6 +187,8 @@ if nclr_uses_swift_sidebar "$MAIN_SOURCE"; then
 fi
 
 cp "$INFO_PLIST" "$APP/Info.plist"
+cp "$ROOT/ios/icons/BrandIcon.png" "$APP/BrandIcon.png"
+cp "$ROOT/ios/icons/BrandIconDark.png" "$APP/BrandIconDark.png"
 nclr_stage_touchpad_resources "$MAIN_SOURCE" "$APP"
 if grep -Fq 'horizon_ios_gamepad_state' "$MAIN_SOURCE"; then
     cp -R "$ROOT/assets/controlify" "$APP/controlify"

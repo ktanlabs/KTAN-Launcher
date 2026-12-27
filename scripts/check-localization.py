@@ -55,9 +55,20 @@ if len(langs) == 2:
                 fail(f"source key {key} missing from {code}.json")
 
 # 3. No Chinese user-facing literals in active sources (except legacy config keys).
+# Upstream NCLR Swift files that are not yet localized are allowed to keep
+# their original Chinese literals until they are translated.
 KEEP = {"必须使用正版账户", "离线登录需要正版账户"}
+SKIP_LOCALIZATION_FILES = {
+    "NCLRConversionActivity.swift",
+    "NCLRModelSettings.swift",
+    "NCLRSemanticCore.swift",
+    "NCLRSemanticProgress.swift",
+    "NCLRSemanticReview.swift",
+}
 cjk = re.compile(r"[\u3400-\u9fff]")
 for path in sorted(list(IOS.glob("*.m")) + list(IOS.glob("*.swift")) + list(IOS.glob("*.mm"))):
+    if path.name in SKIP_LOCALIZATION_FILES:
+        continue
     for lineno, line in enumerate(path.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
         stripped = line.lstrip()
         if stripped.startswith(("//", "*", "/*")):

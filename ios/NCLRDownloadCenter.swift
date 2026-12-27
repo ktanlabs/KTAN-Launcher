@@ -1276,7 +1276,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
                                                     resourceHome: job.resourceHome)
             guard target != "missing", target == (job.installScope ?? "shared"),
                   job.source != .community || target != "shared" else {
-                throw NCLRAPIError.http(409, "目标实例已更改，请从当前实例重新下载。")
+                throw NCLRAPIError.http(409, "Target instance changed; please download from the current instance.")
             }
             let attributes = try fileManager.attributesOfItem(atPath: stage.path)
             let actualSize = (attributes[.size] as? NSNumber)?.int64Value ?? -1
@@ -1934,7 +1934,7 @@ private final class NCLRDownloadCenterModel: ObservableObject {
             var job = try await makeJob(resource: resource, version: version,
                                         hash: hash, algorithm: algorithm)
             guard target != "missing", scope(for: resource.kind.source) == target else {
-                throw NCLRAPIError.http(409, "目标实例已更改，请重新下载。")
+                throw NCLRAPIError.http(409, "Target instance changed; please download again.")
             }
             job.installScope = target
             NCLRBackgroundDownloader.shared.enqueue(job)
