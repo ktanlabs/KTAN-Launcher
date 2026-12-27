@@ -1,0 +1,13 @@
+--- a/crates/horizon-client/src/game/interface/pad/guide.rs
++++ b/crates/horizon-client/src/game/interface/pad/guide.rs
+@@ -433,7 +433,7 @@ impl Game<'_> {
+         } else {
+             let held = self.held().cloned();
+-            let hands_full = self.stack_in(self.selected).is_some() || self.offhand.is_some();
++            let hands_full = self.stack_in(self.selected).is_some();
+             let secondary = self.pad_guide_click_sneaks() && hands_full;
+             let ender_chest = &*self
+                 .res
+                 .facts()
+                 .get(self.world.block(hit.pos[0], hit.pos[1], hit.pos[2]))
+                 .name

@@ -221,7 +221,7 @@ for ((i=applied; i<${#patches[@]}; i++)); do
 done
 
 # KTAN-specific touch and input patches that upstream does not carry.
-for patch in nclr-tap-and-hold nclr-touch-ride-offhand nclr-pack-prompt-input nclr-english-fixes; do
+for patch in nclr-tap-and-hold nclr-touch-ride-offhand nclr-pack-prompt-input nclr-english-fixes nclr-offhand-interact; do
     apply_horizon_patch "$ROOT/patches/$patch.patch"
 done
 
