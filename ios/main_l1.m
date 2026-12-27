@@ -11161,7 +11161,7 @@ static BOOL NCLRSetupApplyChoice(NCLRSetupChoice choice, NSString **failureMessa
     self.progress.distribution = UIStackViewDistributionFillEqually;
     self.progress.spacing = 6.0;
     NSMutableArray<UIView *> *bars = [NSMutableArray array];
-    for (NSInteger index = 0; index < 3; index++) {
+    for (NSInteger index = 0; index < 4; index++) {
         UIView *bar = [[UIView alloc] init];
         bar.layer.cornerRadius = 1.5;
         bar.layer.cornerCurve = kCACornerCurveContinuous;
@@ -11268,7 +11268,8 @@ static BOOL NCLRSetupApplyChoice(NCLRSetupChoice choice, NSString **failureMessa
     NSString *eyebrow;
     if (self.step == 0) eyebrow = NCLRT(@"ui.setup.step.movement");
     else if (self.step == 1) eyebrow = NCLRT(@"ui.setup.step.interaction");
-    else eyebrow = NCLRT(@"ui.setup.step.interface");
+    else if (self.step == 2) eyebrow = NCLRT(@"ui.setup.step.interface");
+    else eyebrow = NCLRT(@"ui.setup.step.guide");
     self.eyebrowLabel.attributedText = [[NSAttributedString alloc] initWithString:eyebrow.uppercaseString
         attributes:@{NSKernAttributeName : @0.8,
                      NSFontAttributeName : [UIFont systemFontOfSize:9.5 weight:UIFontWeightBold]}];
@@ -11276,11 +11277,11 @@ static BOOL NCLRSetupApplyChoice(NCLRSetupChoice choice, NSString **failureMessa
         self.progressBars[index].backgroundColor = index == (NSUInteger)self.step
             ? NCLRAccent() : [NCLRSetupSecondaryText() colorWithAlphaComponent:0.22];
     }
-    [self.primaryButton setTitle:(self.step < 2 ? NCLRT(@"ui.setup.continue") : NCLRT(@"ui.setup.finish"))
+    [self.primaryButton setTitle:(self.step < 3 ? NCLRT(@"ui.setup.continue") : NCLRT(@"ui.setup.finish"))
                         forState:UIControlStateNormal];
-    self.primaryButton.accessibilityIdentifier = self.step < 2 ? @"nclr.setup.continue" : @"nclr.setup.finish";
+    self.primaryButton.accessibilityIdentifier = self.step < 3 ? @"nclr.setup.continue" : @"nclr.setup.finish";
     self.secondaryButton.hidden = self.step == 0;
-    self.skipButton.hidden = self.step == 2;
+    self.skipButton.hidden = self.step == 3;
 }
 
 - (void)rebuildContent:(NSInteger)direction {
@@ -11527,8 +11528,19 @@ static BOOL NCLRSetupApplyChoice(NCLRSetupChoice choice, NSString **failureMessa
 }
 
 - (void)primaryTapped {
-    if (self.step < 2) {
+    if (self.step < 3) {
         self.step += 1;
+        if (self.step == 3) {
+            if (self.interfaceChoice != 0) {
+                self.choice = (self.interfaceChoice == 2) ? NCLRSetupChoiceExternalMouse : NCLRSetupChoiceVirtualMouse;
+            } else if (self.movementChoice == 2) {
+                self.choice = NCLRSetupChoiceKeypad;
+            } else if (self.movementChoice == 1) {
+                self.choice = NCLRSetupChoiceTouchpadDpad;
+            } else {
+                self.choice = NCLRSetupChoiceTouchpadJoystick;
+            }
+        }
         [self.haptics impactOccurred];
         [self rebuildContent:1];
         [self updateChrome];
@@ -11540,7 +11552,7 @@ static BOOL NCLRSetupApplyChoice(NCLRSetupChoice choice, NSString **failureMessa
 
 - (void)backTapped {
     if (self.step == 0) return;
-    self.step = 0;
+    self.step -= 1;
     [self rebuildContent:-1];
     [self updateChrome];
 }
