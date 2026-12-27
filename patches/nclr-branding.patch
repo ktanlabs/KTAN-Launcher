@@ -27,13 +27,11 @@
              screen.paragraphs[2],
 --- a/crates/horizon-client/src/game/network/remote/menus.rs
 +++ b/crates/horizon-client/src/game/network/remote/menus.rs
-@@ -687,5 +687,5 @@
-                 self.add_chat_line(
-                     horizon_client::text::Text::literal(format!(
--                        "(Horizon cannot show {menu} screens yet)"
-+                        "(KTAN Launcher cannot show {menu} screens yet)"
-                     )),
-                     horizon_client::chat::ChatSource::Client,
+@@ -706,3 +706,3 @@
+                 } else {
+-                    format!("(Horizon cannot show {menu} screens yet)")
++                    format!("(KTAN Launcher cannot show {menu} screens yet)")
+                 };
 --- a/crates/horizon-client/src/game/runtime/graphics_tuning.rs
 +++ b/crates/horizon-client/src/game/runtime/graphics_tuning.rs
 @@ -427,5 +427,5 @@

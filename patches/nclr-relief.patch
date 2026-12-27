@@ -67,7 +67,7 @@
 +    *recovery = Recovery { floor, stable: None };
      LEVEL.store(level, Ordering::Relaxed);
      LAST.set(None);
-     eprintln!("Horizon: iOS terrain: physical={physical} limit={limit} available={available} MiB {:?}", budget());
+     eprintln!("KTAN Launcher: iOS terrain: physical={physical} limit={limit} available={available} MiB {:?}", budget());
 @@ -107,8 +152,9 @@
      }
      LAST.set(Some(now));

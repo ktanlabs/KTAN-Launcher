@@ -395,7 +395,7 @@
          return;
      }
 -    LEVEL.store(new, Ordering::Relaxed);
-     eprintln!("Horizon: iOS terrain: available={available} MiB warning={warning} {:?}", budget());
+     eprintln!("KTAN Launcher: iOS terrain: available={available} MiB warning={warning} {:?}", budget());
  }
  
 --- a/crates/horizon-mod-wasm/src/runtime.rs
